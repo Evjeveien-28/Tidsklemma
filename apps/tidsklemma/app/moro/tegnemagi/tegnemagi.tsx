@@ -3,13 +3,15 @@
 import { useEffect, useRef, useState } from "react";
 import type { Animasjon, Scene } from "./figur3d";
 import { klippUt, type Utklipp } from "./klipp";
+import { settLyd, vekk } from "./lyd";
 
 const ANIMASJONER: { navn: Animasjon; tekst: string }[] = [
   { navn: "hopp", tekst: "Hopp" },
+  { navn: "gele", tekst: "Gelé" },
   { navn: "dans", tekst: "Dans" },
-  { navn: "snurr", tekst: "Snurr" },
-  { navn: "vagg", tekst: "Vagg" },
+  { navn: "ga", tekst: "Gå" },
   { navn: "fly", tekst: "Fly" },
+  { navn: "puff", tekst: "Puff!" },
 ];
 
 /** Bildet, skalert ned så det går fort å klippe ut (og snudd riktig, om telefonen holdt det på skrå). */
@@ -31,6 +33,11 @@ export function Tegnemagi() {
   const [tilstand, setTilstand] = useState<"start" | "jobber" | "feil" | "klar">("start");
   const [figur, setFigur] = useState<{ bilde: HTMLCanvasElement; utklipp: Utklipp } | null>(null);
   const [animasjon, setAnimasjon] = useState<Animasjon>("hopp");
+  const [lyd, setLyd] = useState(true);
+  // Øyne og munn er på fra start (morsomst på kruseduller). Tegningen har kanskje et ansikt fra før, så det kan skrus av.
+  const [ansikt, setAnsikt] = useState(true);
+  const ansiktRef = useRef(ansikt);
+  ansiktRef.current = ansikt;
 
   const nyttBilde = async (fil: File | undefined) => {
     if (!fil) return;
@@ -54,6 +61,7 @@ export function Tegnemagi() {
     void import("./figur3d").then(({ lagScene }) => {
       if (avbrutt || !lerret.current) return;
       scene.current = lagScene(lerret.current, figur.bilde, figur.utklipp);
+      scene.current.visAnsikt(ansiktRef.current);
     });
     return () => {
       avbrutt = true;
@@ -63,6 +71,7 @@ export function Tegnemagi() {
   }, [figur]);
 
   const velg = (a: Animasjon) => {
+    vekk();
     setAnimasjon(a);
     scene.current?.animer(a);
   };
@@ -98,7 +107,39 @@ export function Tegnemagi() {
 
       {tilstand === "klar" && (
         <>
-          <canvas ref={lerret} className="tm-lerret" aria-label="Tegningen som 3D-figur. Dra for å snu den." />
+          <div className="tm-scene">
+            <canvas
+              ref={lerret}
+              className="tm-lerret"
+              aria-label="Tegningen som 3D-figur. Trykk på den, eller dra for å snu den."
+              onPointerDown={vekk}
+            />
+            <button
+              type="button"
+              className="tm-lyd"
+              aria-pressed={lyd}
+              aria-label={lyd ? "Skru av lyden" : "Skru på lyden"}
+              onClick={() => {
+                vekk();
+                settLyd(!lyd);
+                setLyd(!lyd);
+              }}
+            >
+              {lyd ? "🔊" : "🔇"}
+            </button>
+            <button
+              type="button"
+              className="tm-lyd tm-ansikt"
+              aria-pressed={ansikt}
+              aria-label={ansikt ? "Ta bort øynene" : "Sett på øyne"}
+              onClick={() => {
+                scene.current?.visAnsikt(!ansikt);
+                setAnsikt(!ansikt);
+              }}
+            >
+              👀
+            </button>
+          </div>
           <div className="tm-valg" role="group" aria-label="Animasjon">
             {ANIMASJONER.map((a) => (
               <button key={a.navn} type="button" aria-pressed={animasjon === a.navn} onClick={() => velg(a.navn)}>
@@ -107,7 +148,7 @@ export function Tegnemagi() {
             ))}
           </div>
           <p className="dempet liten" style={{ textAlign: "center" }}>
-            Dra for å snu figuren. Bildet blir bare på telefonen.
+            Trykk på figuren! Dra for å snu den. Bildet blir bare på telefonen.
           </p>
           {fil("Ny tegning", false)}
         </>
