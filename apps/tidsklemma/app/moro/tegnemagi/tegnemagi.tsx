@@ -34,6 +34,10 @@ export function Tegnemagi() {
   const [figur, setFigur] = useState<{ bilde: HTMLCanvasElement; utklipp: Utklipp } | null>(null);
   const [animasjon, setAnimasjon] = useState<Animasjon>("hopp");
   const [lyd, setLyd] = useState(true);
+  // Øyne og munn er på fra start (morsomst på kruseduller). Tegningen har kanskje et ansikt fra før, så det kan skrus av.
+  const [ansikt, setAnsikt] = useState(true);
+  const ansiktRef = useRef(ansikt);
+  ansiktRef.current = ansikt;
 
   const nyttBilde = async (fil: File | undefined) => {
     if (!fil) return;
@@ -57,6 +61,7 @@ export function Tegnemagi() {
     void import("./figur3d").then(({ lagScene }) => {
       if (avbrutt || !lerret.current) return;
       scene.current = lagScene(lerret.current, figur.bilde, figur.utklipp);
+      scene.current.visAnsikt(ansiktRef.current);
     });
     return () => {
       avbrutt = true;
@@ -121,6 +126,18 @@ export function Tegnemagi() {
               }}
             >
               {lyd ? "🔊" : "🔇"}
+            </button>
+            <button
+              type="button"
+              className="tm-lyd tm-ansikt"
+              aria-pressed={ansikt}
+              aria-label={ansikt ? "Ta bort øynene" : "Sett på øyne"}
+              onClick={() => {
+                scene.current?.visAnsikt(!ansikt);
+                setAnsikt(!ansikt);
+              }}
+            >
+              👀
             </button>
           </div>
           <div className="tm-valg" role="group" aria-label="Animasjon">

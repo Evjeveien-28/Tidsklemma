@@ -5,12 +5,23 @@
  */
 import * as THREE from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import { Ansikt, finnOyeplass, type Uttrykk } from "./ansikt";
 import type { Utklipp } from "./klipp";
 import { boing, pling, pop, sus } from "./lyd";
 
 export type Animasjon = "hopp" | "gele" | "dans" | "ga" | "fly" | "puff";
 
-export type Scene = { animer: (a: Animasjon) => void; stopp: () => void };
+export type Scene = { animer: (a: Animasjon) => void; visAnsikt: (pa: boolean) => void; stopp: () => void };
+
+/** Ligger punktet inni omrisset? */
+function inni([x, y]: [number, number], kontur: [number, number][]): boolean {
+  let inne = false;
+  for (let i = 0, j = kontur.length - 1; i < kontur.length; j = i++) {
+    const [xi, yi] = kontur[i]!, [xj, yj] = kontur[j]!;
+    if (yi > y !== yj > y && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) inne = !inne;
+  }
+  return inne;
+}
 
 /** Tegningen som tekstur, gjennomsiktig utenfor figuren. */
 function lagTekstur(bilde: HTMLCanvasElement, u: Utklipp): THREE.CanvasTexture {
@@ -167,6 +178,13 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
     return { mesh, g, original: Float32Array.from(g.attributes.position!.array), midt, ut: ut.normalize(), spinn: (Math.random() - 0.5) * 10 };
   });
 
+  // Øyne og munn, på delen der det er best plass. De følger med delen når den flyr i Puff.
+  const plass = finnOyeplass(u);
+  const ansiktPa = [(plass.x - cx) * skala, -(plass.y - cy) * skala] as const;
+  const ansikt = new Ansikt(plass.r * skala, tykkelse / 2 + 0.06);
+  const ansiktDel = Math.max(0, u.deler.findIndex((k) => inni([plass.x, plass.y], k)));
+  deler[ansiktDel]!.mesh.add(ansikt.gruppe);
+
   const konfetti = new Partikler(500, 0.09);
   const stov = new Partikler(160, 0.14);
   scene.add(konfetti.punkter, stov.punkter);
@@ -208,8 +226,15 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
       konfetti.slipp(25, holder.position.clone().setY(holder.position.y + topp * 0.6), { fart: 3, opp: 2, farger: KONFETTI, liv: 1.4 });
     }
   };
+  // Øynene ser etter fingeren (eller musa) en stund etter at den har vært der.
+  const peker = { x: 0, y: 0, tid: -1e9 };
+  const flytt = (e: PointerEvent) => {
+    const r = lerret.getBoundingClientRect();
+    Object.assign(peker, { x: ((e.clientX - r.left) / r.width) * 2 - 1, y: -((e.clientY - r.top) / r.height) * 2 + 1, tid: performance.now() });
+  };
   lerret.addEventListener("pointerdown", trykkNed);
   lerret.addEventListener("pointerup", trykkOpp);
+  lerret.addEventListener("pointermove", flytt);
 
   let animasjon: Animasjon = "hopp";
   let start = performance.now();
@@ -249,6 +274,8 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
     himmel.intensity = 1.6;
     dirr = Math.max(0, dirr - dt * 1.2);
     let klemX = 1, klemY = 1, bolge = 0, vugg = 0;
+    let uttrykk: Uttrykk = "vanlig";
+    const blikk = new THREE.Vector2(Math.sin(t * 0.7) * 0.6, Math.sin(t * 0.43) * 0.35);
 
     switch (animasjon) {
       case "hopp": {
@@ -266,6 +293,8 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
           klemY = 1 + Math.sin(f * Math.PI) * 0.12;
           klemX = 1 - Math.sin(f * Math.PI) * 0.06;
           if (nr % 3 === 2) holder.rotation.x = -glatt(f) * Math.PI * 2;
+          uttrykk = "glad";
+          blikk.set(0, 0.8 * Math.cos(f * Math.PI));
         }
         if (nr !== sisteHopp && t > 0.3) {
           sisteHopp = nr;
@@ -294,6 +323,7 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
         klemY = 1 + Math.sin(t * Math.PI * 4) * 0.06;
         klemX = 1 - Math.sin(t * Math.PI * 4) * 0.05;
         himmel.intensity = 0.7;
+        uttrykk = "lukket";
         disko.forEach((l, i) => {
           const v = t * 2 + (i * Math.PI * 2) / 3;
           l.position.set(Math.cos(v) * 2.5, 1.5 + Math.sin(t * 3 + i) * 0.5, Math.sin(v) * 2.5 + 1);
@@ -318,6 +348,7 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
         holder.rotation.z = Math.sin(t * 7) * 0.16;
         holder.rotation.y = retning * 0.45;
         vugg = -retning * 0.07;
+        blikk.set(retning, -0.15);
         const steg = Math.floor((t * 7) / Math.PI);
         if (steg !== sisteSlag) {
           sisteSlag = steg;
@@ -339,6 +370,8 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
           sus();
         }
         bolge = 0.06;
+        uttrykk = "glad";
+        blikk.set(Math.cos(v), Math.cos(v * 2) * 0.6);
         konfetti.slipp(2, holder.position.clone().add(new THREE.Vector3(0, bunn * 0.6, -0.2)), { fart: 0.4, farger: [0xffe066, 0xffffff, 0xffc23d], liv: 1, tyngde: 0.6 });
         break;
       }
@@ -348,6 +381,7 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
         const nr = Math.floor(t / periode);
         const f = t % periode;
         if (f < 0.6) {
+          uttrykk = "overrasket";
           holder.position.x = Math.sin(f * 90) * 0.04 * (f / 0.6);
           klemX = klemY = 1 + (f / 0.6) * 0.12;
         } else {
@@ -359,6 +393,7 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
           }
           // Ut (0,6–1,4 s), henger (1,4–2,2 s), tilbake (2,2–3,2 s).
           const ut = f < 1.4 ? glatt((f - 0.6) / 0.8) : f < 2.2 ? 1 : f < 3.2 ? 1 - glatt((f - 2.2) / 1) : 0;
+          if (ut > 0.3) uttrykk = "kryss";
           // Den største delen blir igjen og hopper litt, de andre flyr ut.
           deler.forEach((d, i) => {
             if (i === 0 && deler.length > 1) {
@@ -384,12 +419,26 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
 
     // Klem og strekk fra bunnen, bølge oppover kroppen, vugging og gelédirring, alt i ett.
     const dirrNa = dirr * Math.sin(t * 28);
-    boy((x, y, h) => {
+    const boyning = (x: number, y: number, h: number): [number, number] => {
       const dx = Math.sin(h * 4 - t * 7) * bolge * h + vugg * h * hoyde + dirrNa * 0.18 * h * Math.sign(x || 1) * Math.min(1, Math.abs(x));
       const ky = klemY * (1 - dirrNa * 0.12);
       const kx = klemX * (1 + dirrNa * 0.12 * h);
       return [x * kx + dx, bunn + (y - bunn) * ky];
-    });
+    };
+    boy(boyning);
+
+    // Ansiktet bøyes med, og blir overrasket når man trykker på figuren.
+    if (ansikt.gruppe.visible) {
+      const [ax, ay] = boyning(ansiktPa[0], ansiktPa[1], (ansiktPa[1] - bunn) / hoyde);
+      ansikt.gruppe.position.set(ax, ay, 0);
+      ansikt.gruppe.scale.set(klemX, klemY, 1);
+      if (dirr > 0.35) uttrykk = "overrasket";
+      if (na - peker.tid < 2500) {
+        const her = ansikt.gruppe.getWorldPosition(new THREE.Vector3()).project(kamera);
+        blikk.set((peker.x - her.x) * 3, (peker.y - her.y) * 3);
+      }
+      ansikt.oppdater(na / 1000, dt, uttrykk, blikk);
+    }
 
     konfetti.oppdater(dt, bunn);
     stov.oppdater(dt, bunn);
@@ -407,8 +456,13 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
       if (a === "fly") sus();
       else pop();
     },
+    visAnsikt: (pa) => {
+      ansikt.gruppe.visible = pa;
+    },
     stopp: () => {
       cancelAnimationFrame(ramme);
+      lerret.removeEventListener("pointermove", flytt);
+      ansikt.dispose();
       observer.disconnect();
       lerret.removeEventListener("pointerdown", trykkNed);
       lerret.removeEventListener("pointerup", trykkOpp);

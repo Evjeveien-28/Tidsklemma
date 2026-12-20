@@ -10,3 +10,5 @@
 /* Lydknappen ligger oppå 3D-figuren */
 .tm-scene { position: relative; }
 .tm-lyd { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgb(255 255 255 / 0.75); font-size: 1.15rem; line-height: 1; cursor: pointer; }
+.tm-ansikt { right: 60px; }
+.tm-ansikt[aria-pressed="false"] { opacity: 0.45; }
