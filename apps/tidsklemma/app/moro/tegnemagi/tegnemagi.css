@@ -1,0 +1,9 @@
+/* Tegnemagi */
+.tm-start { text-align: center; }
+.tm-knapp { display: block; text-align: center; cursor: pointer; margin-top: 12px; }
+.tm-lerret { display: block; width: 100%; height: min(70vh, 460px); border-radius: 16px; background: radial-gradient(circle at 50% 40%, #fffdf8, var(--krem-mork)); touch-action: none; }
+.tm-valg { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin: 14px 0 6px; }
+.tm-valg button { font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 22px; border: 1.5px solid #cdbba5; background: var(--felt); color: inherit; cursor: pointer; }
+.tm-valg button[aria-pressed="true"] { background: var(--avokado); border-color: var(--avokado); color: #fff; }
+/* Moro: «Mer kommer» er ikke en lenke */
+.moro-snart { border-style: dashed; background: transparent; opacity: 0.7; }
