@@ -7,3 +7,6 @@
 .tm-valg button[aria-pressed="true"] { background: var(--avokado); border-color: var(--avokado); color: #fff; }
 /* Moro: «Mer kommer» er ikke en lenke */
 .moro-snart { border-style: dashed; background: transparent; opacity: 0.7; }
+/* Lydknappen ligger oppå 3D-figuren */
+.tm-scene { position: relative; }
+.tm-lyd { position: absolute; top: 8px; right: 8px; width: 44px; height: 44px; border-radius: 22px; border: 0; background: rgb(255 255 255 / 0.75); font-size: 1.15rem; line-height: 1; cursor: pointer; }
