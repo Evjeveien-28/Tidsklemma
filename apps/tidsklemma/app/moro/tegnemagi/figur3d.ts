@@ -1,5 +1,5 @@
 /**
- * 3D-figuren: omrisset av hver del av tegningen trekkes ut til en tykk figur (som en pepperkake), med tegningen på
+ * 3D-figuren: omrisset av hver del av tegningen blir et tynt klistremerke med hvit kant, med tegningen på
  * forsiden og baksiden. Figuren er myk: den bøyes, bølger og dirrer (punktene flyttes hver ramme), og delene kan fly
  * hver for seg. Rundt den er det konfetti, stjerner, støv, diskolys og lyder.
  */
@@ -23,7 +23,39 @@ function inni([x, y]: [number, number], kontur: [number, number][]): boolean {
   return inne;
 }
 
-/** Tegningen som tekstur, gjennomsiktig utenfor figuren. */
+/**
+ * Hvor lyst papiret er rundt hvert punkt, så skygger og gulstikk kan tas bort: bildet deles i ruter, og i hver rute
+ * er papiret omtrent de lyseste punktene (strekene er mørkere). Mellom rutene glattes det ut.
+ */
+function papirFarge(d: Uint8ClampedArray, w: number, h: number) {
+  const rute = 24;
+  const [rw, rh] = [Math.ceil(w / rute), Math.ceil(h / rute)];
+  const ruter = new Float32Array(rw * rh * 3);
+  for (let ry = 0; ry < rh; ry++)
+    for (let rx = 0; rx < rw; rx++) {
+      const lyse: number[] = [];
+      for (let y = ry * rute; y < Math.min(h, (ry + 1) * rute); y += 2)
+        for (let x = rx * rute; x < Math.min(w, (rx + 1) * rute); x += 2) lyse.push((y * w + x) * 4);
+      lyse.sort((a, b) => d[b]! + d[b + 1]! + d[b + 2]! - (d[a]! + d[a + 1]! + d[a + 2]!));
+      // Snittet av de 10 % lyseste.
+      const n = Math.max(1, Math.floor(lyse.length * 0.1));
+      for (let k = 0; k < 3; k++) {
+        let sum = 0;
+        for (let i = 0; i < n; i++) sum += d[lyse[i]! + k]!;
+        ruter[(ry * rw + rx) * 3 + k] = Math.max(60, sum / n);
+      }
+    }
+  return (x: number, y: number, k: number) => {
+    const fx = Math.min(rw - 1, Math.max(0, x / rute - 0.5)), fy = Math.min(rh - 1, Math.max(0, y / rute - 0.5));
+    const [x0, y0] = [Math.floor(fx), Math.floor(fy)];
+    const [x1, y1] = [Math.min(rw - 1, x0 + 1), Math.min(rh - 1, y0 + 1)];
+    const [ax, ay] = [fx - x0, fy - y0];
+    const v = (xx: number, yy: number) => ruter[(yy * rw + xx) * 3 + k]!;
+    return (v(x0, y0) * (1 - ax) + v(x1, y0) * ax) * (1 - ay) + (v(x0, y1) * (1 - ax) + v(x1, y1) * ax) * ay;
+  };
+}
+
+/** Tegningen som tekstur: hvitt papir (uten skygger) inni figuren, gjennomsiktig utenfor. */
 function lagTekstur(bilde: HTMLCanvasElement, u: Utklipp): THREE.CanvasTexture {
   const c = document.createElement("canvas");
   c.width = u.bredde;
@@ -31,7 +63,17 @@ function lagTekstur(bilde: HTMLCanvasElement, u: Utklipp): THREE.CanvasTexture {
   const ctx = c.getContext("2d")!;
   ctx.drawImage(bilde, 0, 0);
   const px = ctx.getImageData(0, 0, u.bredde, u.hoyde);
-  for (let i = 0; i < u.bredde * u.hoyde; i++) if (!u.maske[i]) px.data[i * 4 + 3] = 0;
+  const papir = papirFarge(px.data, u.bredde, u.hoyde);
+  for (let y = 0; y < u.hoyde; y++)
+    for (let x = 0; x < u.bredde; x++) {
+      const i = y * u.bredde + x;
+      if (!u.maske[i]) {
+        px.data[i * 4 + 3] = 0;
+        continue;
+      }
+      // Del på papirfargen, så papiret blir hvitt og strekene beholder fargen sin.
+      for (let k = 0; k < 3; k++) px.data[i * 4 + k] = Math.min(255, (px.data[i * 4 + k]! / papir(x, y, k)) * 262);
+    }
   ctx.putImageData(px, 0, 0);
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
@@ -145,9 +187,11 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
   scene.add(bakke);
 
   const tekstur = lagTekstur(bilde, u);
-  const forside = new THREE.MeshStandardMaterial({ map: tekstur, alphaTest: 0.5, roughness: 0.85 });
-  const kantMat = new THREE.MeshStandardMaterial({ map: tekstur, color: 0xcfc4b4, roughness: 0.9 });
-  const tykkelse = 0.24;
+  // Lyser litt av seg selv, så hvitt papir ser hvitt ut også når figuren står rett mot kameraet.
+  const forside = new THREE.MeshStandardMaterial({ map: tekstur, alphaTest: 0.5, roughness: 0.85, emissive: 0xffffff, emissiveMap: tekstur, emissiveIntensity: 0.4 });
+  // Tynn som et klistremerke, med hvit kant rundt.
+  const kantMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, emissive: 0xffffff, emissiveIntensity: 0.25 });
+  const tykkelse = 0.06;
   const uv = (x: number, y: number) => new THREE.Vector2((x / skala + cx) / u.bredde, 1 - (-y / skala + cy) / u.hoyde);
 
   const holder = new THREE.Group();
@@ -158,8 +202,8 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
     const g = new THREE.ExtrudeGeometry(form, {
       depth: tykkelse,
       bevelEnabled: true,
-      bevelThickness: 0.05,
-      bevelSize: 0.035,
+      bevelThickness: 0.02,
+      bevelSize: 0.06,
       bevelSegments: 3,
       curveSegments: 4,
       UVGenerator: {
@@ -181,7 +225,7 @@ export function lagScene(lerret: HTMLCanvasElement, bilde: HTMLCanvasElement, u:
   // Øyne og munn, på delen der det er best plass. De følger med delen når den flyr i Puff.
   const plass = finnOyeplass(u);
   const ansiktPa = [(plass.x - cx) * skala, -(plass.y - cy) * skala] as const;
-  const ansikt = new Ansikt(plass.r * skala, tykkelse / 2 + 0.06);
+  const ansikt = new Ansikt(plass.r * skala, tykkelse / 2 + 0.035);
   const ansiktDel = Math.max(0, u.deler.findIndex((k) => inni([plass.x, plass.y], k)));
   deler[ansiktDel]!.mesh.add(ansikt.gruppe);
 
