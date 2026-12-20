@@ -96,8 +96,8 @@ export function Tegnemagi() {
               <p className="kt">{tilstand === "feil" ? "Fant ingen tegning" : "Ta bilde av en tegning"}</p>
               <p className="dempet">
                 {tilstand === "feil"
-                  ? "Prøv igjen med bildet tatt rett ovenfra, i godt lys, med arket så det fyller hele bildet."
-                  : "Ta bildet rett ovenfra, i godt lys, med arket så det fyller hele bildet. Tegninger med tydelige streker blir best."}
+                  ? "Prøv igjen med bildet tatt rett ovenfra, i godt lys. Legg arket på et mørkere underlag, eller gå så nær at arket fyller hele bildet."
+                  : "Ta bildet rett ovenfra, i godt lys. Det går fint at bordet syns rundt arket, men et hvitt ark på et hvitt bord er vanskelig. Tydelige streker blir best."}
               </p>
               {fil(tilstand === "feil" ? "Prøv et nytt bilde" : "Ta bilde", true)}
             </>
