@@ -10,8 +10,6 @@ const stier = {
   faceid:
     '<path d="M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2"/><path d="M9 9v1M15 9v1M12 9v4h-1M9 16c1.6 1.2 4.4 1.2 6 0"/>',
   koffert: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5h6v3M4 13h16"/>',
-  pensel: '<path d="M15 4l5 5-9 9H6v-5z"/><path d="M13 6l5 5"/><path d="M4 20c1-2 2-3 4-3"/>',
-  smil: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1.8 2.2 5.2 2.2 7 0"/><path d="M9.5 9.5v.5M14.5 9.5v.5"/>',
 } as const;
 
 export type IkonNavn = keyof typeof stier;
