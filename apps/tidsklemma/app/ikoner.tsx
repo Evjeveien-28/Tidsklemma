@@ -12,6 +12,7 @@ const stier = {
   koffert: '<rect x="4" y="8" width="16" height="12" rx="2"/><path d="M9 8V5h6v3M4 13h16"/>',
   smil: '<circle cx="12" cy="12" r="8.5"/><path d="M8.5 14c1.8 2.2 5.2 2.2 7 0"/><path d="M9.5 9.5v.5M14.5 9.5v.5"/>',
   hjerte: '<path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.6A4 4 0 0 1 19 10c0 5.6-7 10-7 10z"/>',
+  dino: '<path d="M2 15c3 1 5 0 7-2 1.5-1.6 3-2 5-2V7.5a2.5 2.5 0 0 1 5 0V9h-2.5v3.5A5.5 5.5 0 0 1 11 18H7"/><path d="M9 18v2.5M14 17v3.5"/><circle cx="17.2" cy="7.3" r=".4"/>',
 } as const;
 
 export type IkonNavn = keyof typeof stier;
