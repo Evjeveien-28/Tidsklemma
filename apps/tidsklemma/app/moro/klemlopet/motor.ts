@@ -4,6 +4,7 @@
  * og slippes. Man kan ikke tape.
  */
 import { BREDDE as W, HOYDE as H, R_BARN as R, R_FORELDER as RF, type Bane, type Bevegelig, type Punkt } from "./baner";
+import { plass, trefferBevegelig, trefferFast } from "./fysikk";
 import { lyder } from "./lyd";
 
 export type Ansikt = { navn: string; farge: string; bilde: HTMLImageElement | null };
@@ -11,15 +12,6 @@ export type Status = { stjerner: boolean[]; dunk: number };
 export type Spill = { stopp: () => void };
 
 type Partikkel = { x: number; y: number; vx: number; vy: number; liv: number; farge: string; hjerte: boolean };
-
-/** Hvor noe som beveger seg er nå: fram og tilbake langs en linje, eller rundt i en sirkel. */
-function plass(b: Bevegelig, tid: number): Punkt {
-  if (b.type === "sirkel") return { x: b.senter.x + Math.cos(tid * b.fart) * b.radius, y: b.senter.y + Math.sin(tid * b.fart) * b.radius };
-  const lengde = Math.hypot(b.til.x - b.fra.x, b.til.y - b.fra.y) || 1;
-  const fase = ((tid * b.fart) / lengde) % 2;
-  const t = fase < 1 ? fase : 2 - fase;
-  return { x: b.fra.x + (b.til.x - b.fra.x) * t, y: b.fra.y + (b.til.y - b.fra.y) * t };
-}
 
 export function lagSpill(
   lerret: HTMLCanvasElement,
@@ -38,7 +30,7 @@ export function lagSpill(
   let siste = performance.now();
   let ramme = 0;
   const partikler: Partikkel[] = [];
-  const naa = () => bane.bevegelige.map((b) => ({ ...plass(b, tid), b }));
+  const naa = () => bane.bevegelige.map((b) => ({ ...plass(b, tid), b, vx: plass(b, tid + 0.03).x - plass(b, tid).x }));
 
   const storrelse = () => {
     const r = lerret.getBoundingClientRect();
@@ -54,17 +46,7 @@ export function lagSpill(
     return { x: ((e.clientX - r.left) / r.width) * W, y: ((e.clientY - r.top) / r.height) * H };
   };
 
-  const treffer = (p: Punkt) => {
-    if (p.x < R || p.y < R || p.x > W - R || p.y > H - R) return true;
-    for (const v of bane.rektangler) {
-      const nx = Math.max(v.x, Math.min(p.x, v.x + v.b));
-      const ny = Math.max(v.y, Math.min(p.y, v.y + v.h));
-      if (Math.hypot(p.x - nx, p.y - ny) < R) return true;
-    }
-    for (const c of bane.runde) if (Math.hypot(p.x - c.x, p.y - c.y) < R + c.r) return true;
-    for (const m of naa()) if (Math.hypot(p.x - m.x, p.y - m.y) < R + m.b.r) return true;
-    return false;
-  };
+  const treffer = (p: Punkt) => trefferFast(bane, p) || trefferBevegelig(bane, p, tid);
 
   const sprut = (x: number, y: number, farger: string[], n: number, hjerte = false) => {
     for (let i = 0; i < n; i++) {
@@ -253,8 +235,38 @@ export function lagSpill(
   };
 
   const tegnRektangel = (v: Bane["rektangler"][number]) => {
+    if (v.tegning === "lava" || v.tegning === "elv") return tegnFlate(v);
     skygge(() => rrect(v.x, v.y, v.b, v.h, 10));
-    if (v.tegning === "sofa") {
+    if (v.tegning === "stokk") {
+      ctx.fillStyle = "#8b5a2b";
+      rrect(v.x, v.y, v.b, v.h, v.h / 2);
+      ctx.fill();
+      ctx.strokeStyle = "#6e4420";
+      ctx.lineWidth = 2;
+      for (let x = v.x + 22; x < v.x + v.b - 22; x += 26) {
+        ctx.beginPath();
+        ctx.moveTo(x, v.y + v.h * 0.35);
+        ctx.lineTo(x + 14, v.y + v.h * 0.35);
+        ctx.stroke();
+      }
+      for (const ex of [v.x + v.h / 2, v.x + v.b - v.h / 2]) {
+        ctx.fillStyle = "#d6a56b";
+        sirkel(ex, v.y + v.h / 2, v.h / 2 - 2);
+        ctx.fill();
+        ctx.strokeStyle = "#a8743d";
+        sirkel(ex, v.y + v.h / 2, v.h / 4);
+        ctx.stroke();
+      }
+    } else if (v.tegning === "steinvegg") {
+      ctx.fillStyle = "#7d7d77";
+      rrect(v.x, v.y, v.b, v.h, 8);
+      ctx.fill();
+      for (let i = 0, x = v.x + v.h / 2; x < v.x + v.b; i++, x += v.h * 0.9) {
+        ctx.fillStyle = i % 2 ? "#a3a39b" : "#b8b8b0";
+        sirkel(x, v.y + v.h / 2 + (i % 2 ? 2 : -1), v.h / 2);
+        ctx.fill();
+      }
+    } else if (v.tegning === "sofa") {
       ctx.fillStyle = "#4a7dff";
       rrect(v.x, v.y, v.b, v.h, 12);
       ctx.fill();
@@ -281,9 +293,111 @@ export function lagSpill(
     }
   };
 
+  /** Lava og elv ligger flatt på bakken, uten skygge, og beveger seg litt. */
+  const tegnFlate = (v: Bane["rektangler"][number]) => {
+    ctx.save();
+    rrect(v.x, v.y, v.b, v.h, 12);
+    ctx.clip();
+    if (v.tegning === "lava") {
+      ctx.fillStyle = "#e8461e";
+      ctx.fillRect(v.x, v.y, v.b, v.h);
+      for (let i = 0; i < v.b / 14; i++) {
+        const x = v.x + ((i * 37 + tid * 18) % (v.b + 20)) - 10;
+        const y = v.y + v.h / 2 + Math.sin(tid * 2 + i) * v.h * 0.25;
+        ctx.fillStyle = i % 2 ? "#ffb02e" : "#ff7a1a";
+        sirkel(x, y, 4 + ((i * 7) % 5) + Math.sin(tid * 3 + i) * 1.5);
+        ctx.fill();
+      }
+    } else {
+      ctx.fillStyle = "#4aa3df";
+      ctx.fillRect(v.x, v.y, v.b, v.h);
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.65)";
+      ctx.lineWidth = 2.5;
+      for (let y = v.y + 10; y < v.y + v.h - 4; y += 14) {
+        for (let x = v.x - 30 + ((tid * 24 + y * 3) % 40); x < v.x + v.b; x += 40) {
+          ctx.beginPath();
+          ctx.arc(x, y + 4, 7, Math.PI * 1.15, Math.PI * 1.85);
+          ctx.stroke();
+        }
+      }
+    }
+    ctx.restore();
+    ctx.strokeStyle = v.tegning === "lava" ? "#ffd23f" : "#d9c27a";
+    ctx.lineWidth = 4;
+    rrect(v.x, v.y, v.b, v.h, 12);
+    ctx.stroke();
+  };
+
   const tegnRund = (c: Bane["runde"][number]) => {
     skygge(() => sirkel(c.x, c.y, c.r));
-    if (c.tegning === "bord") {
+    if (c.tegning === "stein") {
+      ctx.fillStyle = "#9a9a94";
+      sirkel(c.x, c.y, c.r);
+      ctx.fill();
+      ctx.fillStyle = "#bdbdb6";
+      sirkel(c.x - c.r * 0.3, c.y - c.r * 0.3, c.r * 0.42);
+      ctx.fill();
+      ctx.fillStyle = "#7f7f79";
+      sirkel(c.x + c.r * 0.35, c.y + c.r * 0.3, c.r * 0.18);
+      ctx.fill();
+    } else if (c.tegning === "bregne" || c.tegning === "palme") {
+      const palme = c.tegning === "palme";
+      if (palme) {
+        ctx.fillStyle = "#8b5e34";
+        sirkel(c.x, c.y, c.r * 0.32);
+        ctx.fill();
+      }
+      const n = palme ? 6 : 9;
+      for (let i = 0; i < n; i++) {
+        const v = (i / n) * Math.PI * 2 + Math.sin(tid * 1.3 + i) * 0.05;
+        ctx.fillStyle = i % 2 ? "#3f9a3a" : "#5cbf4a";
+        ctx.beginPath();
+        ctx.ellipse(c.x + Math.cos(v) * c.r * 0.5, c.y + Math.sin(v) * c.r * 0.5, c.r * 0.55, c.r * (palme ? 0.26 : 0.2), v, 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = palme ? "#6b4423" : "#2f7a2b";
+      sirkel(c.x, c.y, c.r * 0.16);
+      ctx.fill();
+    } else if (c.tegning === "reir") {
+      ctx.fillStyle = "#a0703f";
+      sirkel(c.x, c.y, c.r);
+      ctx.fill();
+      ctx.fillStyle = "#c9955a";
+      sirkel(c.x, c.y, c.r * 0.74);
+      ctx.fill();
+      const egg = [[-0.3, -0.15, "#fff7e6"], [0.3, -0.1, "#e8f6ff"], [0, 0.3, "#fff0f3"]] as const;
+      for (const [ox, oy, farge] of egg) {
+        const ex = c.x + ox * c.r, ey = c.y + oy * c.r + Math.sin(tid * 5 + ox * 9) * 0.8;
+        ctx.fillStyle = farge;
+        ctx.beginPath();
+        ctx.ellipse(ex, ey, c.r * 0.24, c.r * 0.3, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.fillStyle = "#8cc76e";
+        sirkel(ex - c.r * 0.07, ey - c.r * 0.08, c.r * 0.06);
+        ctx.fill();
+        sirkel(ex + c.r * 0.08, ey + c.r * 0.1, c.r * 0.05);
+        ctx.fill();
+      }
+    } else if (c.tegning === "vulkan") {
+      ctx.fillStyle = "#7a4a30";
+      sirkel(c.x, c.y, c.r);
+      ctx.fill();
+      ctx.fillStyle = "#9b6342";
+      sirkel(c.x, c.y, c.r * 0.74);
+      ctx.fill();
+      ctx.fillStyle = "#ff7a1a";
+      sirkel(c.x, c.y, c.r * 0.42);
+      ctx.fill();
+      ctx.fillStyle = "#ffd23f";
+      sirkel(c.x, c.y, c.r * 0.24 * (1 + Math.sin(tid * 3) * 0.15));
+      ctx.fill();
+      for (let i = 0; i < 3; i++) {
+        const f = (tid * 0.35 + i / 3) % 1;
+        ctx.fillStyle = `rgba(120, 112, 104, ${0.45 * (1 - f)})`;
+        sirkel(c.x + Math.sin(i * 2.1 + f * 3) * 8, c.y - c.r * 0.1 - f * c.r * 1.5, 7 + f * 12);
+        ctx.fill();
+      }
+    } else if (c.tegning === "bord") {
       ctx.fillStyle = "#c98b5f";
       sirkel(c.x, c.y, c.r);
       ctx.fill();
@@ -312,9 +426,157 @@ export function lagSpill(
     }
   };
 
-  const tegnBevegelig = (m: Punkt & { b: Bevegelig }) => {
+  /** En dinosaur sett fra siden, som går mot høyre. Tegnet for størrelse 30, og skalert til r. */
+  const dino = (r: number, kropp: string, mage: string, tenner: boolean) => {
+    const steg = Math.sin(tid * 9);
+    ctx.save();
+    ctx.scale(r / 30, r / 30);
+    ctx.translate(0, -Math.abs(steg) * 2);
+    ctx.fillStyle = kropp;
+    ctx.beginPath();
+    ctx.moveTo(-12, -4);
+    ctx.quadraticCurveTo(-34, -6, -40, 10);
+    ctx.lineTo(-10, 10);
+    ctx.closePath();
+    ctx.fill();
+    for (const [lx, sving] of [[-9, steg], [5, -steg]] as const) {
+      ctx.save();
+      ctx.translate(lx, 6);
+      ctx.rotate(sving * 0.45);
+      rrect(-4, 0, 8, 16, 4);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 18, 14, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = mage;
+    ctx.beginPath();
+    ctx.ellipse(4, 4, 10, 8, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = kropp;
+    rrect(4, -32, 28, 21, 9);
+    ctx.fill();
+    if (tenner) {
+      ctx.fillStyle = "#fff";
+      for (let tx = 16; tx <= 28; tx += 5) {
+        ctx.beginPath();
+        ctx.moveTo(tx, -13);
+        ctx.lineTo(tx + 2.5, -17);
+        ctx.lineTo(tx + 5, -13);
+        ctx.fill();
+      }
+    }
+    ctx.strokeStyle = "rgba(0, 0, 0, 0.35)";
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(14, -14);
+    ctx.lineTo(31, -14);
+    ctx.stroke();
+    ctx.strokeStyle = kropp;
+    ctx.lineWidth = 3.5;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(12, -2);
+    ctx.lineTo(19, 3);
+    ctx.stroke();
+    ctx.lineCap = "butt";
+    ctx.fillStyle = "#fff";
+    sirkel(20, -24, 5);
+    ctx.fill();
+    ctx.fillStyle = "#221c45";
+    sirkel(21.5, -24, 2.6);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  const triceratops = (r: number) => {
+    const steg = Math.sin(tid * 7);
+    ctx.save();
+    ctx.scale(r / 30, r / 30);
+    ctx.fillStyle = "#7b6cd9";
+    ctx.beginPath();
+    ctx.moveTo(-18, -2);
+    ctx.lineTo(-34, 6);
+    ctx.lineTo(-16, 8);
+    ctx.fill();
+    for (const [lx, sving] of [[-15, steg], [-6, -steg], [4, steg], [12, -steg]] as const) rrect(lx - 3.5 + sving * 2, 6, 7, 13, 3), ctx.fill();
+    ctx.beginPath();
+    ctx.ellipse(-3, 0, 21, 13, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#a99af0";
+    sirkel(15, -9, 12);
+    ctx.fill();
+    ctx.fillStyle = "#7b6cd9";
+    ctx.beginPath();
+    ctx.ellipse(23, -2, 11, 8, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#fff3d6";
+    for (const [hx, hy, tx, ty] of [[20, -8, 36, -17], [25, -7, 39, -12], [31, -2, 38, -6]] as const) {
+      ctx.beginPath();
+      ctx.moveTo(hx - 2, hy + 2);
+      ctx.lineTo(tx, ty);
+      ctx.lineTo(hx + 3, hy + 2);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#221c45";
+    sirkel(22, -4, 2.4);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  const ptero = (r: number) => {
+    const slag = 0.35 + 0.65 * Math.abs(Math.sin(tid * 8));
+    ctx.save();
+    ctx.scale(r / 20, r / 20);
+    ctx.fillStyle = "#c9633a";
+    for (const retning of [-1, 1]) {
+      ctx.beginPath();
+      ctx.moveTo(-8, 0);
+      ctx.lineTo(-2, retning * 28 * slag);
+      ctx.lineTo(8, 0);
+      ctx.fill();
+    }
+    ctx.fillStyle = "#e07b4a";
+    ctx.beginPath();
+    ctx.ellipse(0, 0, 11, 6, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(8, -6);
+    ctx.lineTo(24, -1);
+    ctx.lineTo(9, 2);
+    ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(9, -4);
+    ctx.lineTo(1, -13);
+    ctx.lineTo(12, -6);
+    ctx.fill();
+    ctx.fillStyle = "#221c45";
+    sirkel(12, -3, 1.8);
+    ctx.fill();
+    ctx.restore();
+  };
+
+  const tegnBevegelig = (m: Punkt & { b: Bevegelig; vx: number }) => {
     const { x, y, b } = m;
-    skygge(() => sirkel(x, y, b.r));
+    if (b.tegning === "ptero") {
+      // Flygeøglen er i lufta, så skyggen ligger litt unna.
+      ctx.fillStyle = "rgba(61, 42, 26, 0.18)";
+      ctx.beginPath();
+      ctx.ellipse(x + 8, y + 22, b.r * 0.8, b.r * 0.3, 0, 0, Math.PI * 2);
+      ctx.fill();
+    } else skygge(() => sirkel(x, y, b.r * (b.tegning === "trex" || b.tegning === "triceratops" || b.tegning === "babydino" ? 0.8 : 1)));
+    if (b.tegning === "trex" || b.tegning === "babydino" || b.tegning === "triceratops" || b.tegning === "ptero") {
+      ctx.save();
+      ctx.translate(x, y + (b.tegning === "ptero" ? Math.sin(tid * 4) * 3 : 4));
+      if (m.vx < 0) ctx.scale(-1, 1);
+      if (b.tegning === "trex") dino(b.r, "#4caf50", "#c7e8a0", true);
+      else if (b.tegning === "babydino") dino(b.r, "#f2b84b", "#fde7b0", false);
+      else if (b.tegning === "triceratops") triceratops(b.r);
+      else ptero(b.r * 1.3);
+      ctx.restore();
+      return;
+    }
     if (b.tegning === "robot") {
       ctx.fillStyle = "#3b3a4a";
       sirkel(x, y, b.r);
@@ -349,9 +611,7 @@ export function lagSpill(
     }
   };
 
-  const tegn = () => {
-    ctx.setTransform(lerret.width / W, 0, 0, lerret.height / H, 0, 0);
-    // Gulv med planker
+  const tegnTregulv = () => {
     ctx.fillStyle = "#f0d9b0";
     ctx.fillRect(0, 0, W, H);
     ctx.strokeStyle = "#dcbf8d";
@@ -377,6 +637,37 @@ export function lagSpill(
       rrect(t.x + 10, t.y + 10, t.b - 20, t.h - 20, 18);
       ctx.stroke();
     }
+  };
+
+  const tegnGress = () => {
+    ctx.fillStyle = "#a7d67a";
+    ctx.fillRect(0, 0, W, H);
+    for (const t of bane.tepper) {
+      ctx.fillStyle = t.farge;
+      rrect(t.x, t.y, t.b, t.h, Math.min(t.b, t.h) / 2.5);
+      ctx.fill();
+    }
+    // Gresstuster på faste steder, så de ikke flimrer.
+    ctx.strokeStyle = "#86bd5a";
+    ctx.lineWidth = 2;
+    ctx.lineCap = "round";
+    for (let i = 0; i < 70; i++) {
+      const x = (i * 73 + 17) % W, y = (i * 131 + 29) % H;
+      ctx.beginPath();
+      ctx.moveTo(x - 4, y - 5);
+      ctx.lineTo(x, y + 2);
+      ctx.lineTo(x + 4, y - 5);
+      ctx.moveTo(x, y + 2);
+      ctx.lineTo(x, y - 7);
+      ctx.stroke();
+    }
+    ctx.lineCap = "butt";
+  };
+
+  const tegn = () => {
+    ctx.setTransform(lerret.width / W, 0, 0, lerret.height / H, 0, 0);
+    if (bane.tema === "dino") tegnGress();
+    else tegnTregulv();
     ctx.fillStyle = "rgba(255, 214, 74, 0.35)";
     rrect(bane.start.x - 40, bane.start.y - 38, 80, 76, 18);
     ctx.fill();

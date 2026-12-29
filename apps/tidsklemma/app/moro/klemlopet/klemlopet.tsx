@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnsiktBilde } from "../../husstand/ansikt-bilde";
-import { baner, type Bane } from "./baner";
+import { NIVA, baner, verdener, type Bane } from "./baner";
 import { settLyd, vekk } from "./lyd";
 import type { Spill, Status } from "./motor";
 
@@ -18,6 +18,13 @@ function lesFremdrift(): Fremdrift {
   } catch {
     return {};
   }
+}
+
+/** Neste bane i samme verden, eller null når verdenen er ferdig. */
+function nesteIVerden(i: number): number | null {
+  const verden = verdener.find((v) => v.baner.includes(baner[i]!))!;
+  const j = verden.baner.indexOf(baner[i]!);
+  return j + 1 < verden.baner.length ? baner.indexOf(verden.baner[j + 1]!) : null;
 }
 
 const erBarn = (p: SpillPerson) => p.alder !== null && p.alder < 18;
@@ -57,7 +64,7 @@ export function Klemlopet({ personer }: { personer: SpillPerson[] }) {
         bane={bane}
         barn={barnet}
         forelder={malet}
-        neste={skjerm.bane + 1 < baner.length ? () => setSkjerm({ bane: skjerm.bane + 1 }) : null}
+        neste={nesteIVerden(skjerm.bane) === null ? null : () => setSkjerm({ bane: nesteIVerden(skjerm.bane)! })}
         tilbake={() => setSkjerm("baner")}
         ferdig={(stjerner) => {
           const ny = { ...lesFremdrift(), [bane.id]: Math.max(stjerner, lesFremdrift()[bane.id] ?? 0) };
@@ -76,33 +83,39 @@ export function Klemlopet({ personer }: { personer: SpillPerson[] }) {
         <button type="button" className="lenke kl-tilbake" onClick={() => setSkjerm("velg")}>
           ← {barnet.navn} til {malet.navn}
         </button>
-        <ol className="kl-baner">
-          {baner.map((b, i) => {
-            const apen = i === 0 || baner[i - 1]!.id in fremdrift;
-            const stjerner = fremdrift[b.id];
-            return (
-              <li key={b.id}>
-                <button
-                  type="button"
-                  disabled={!apen}
-                  onClick={() => {
-                    vekk();
-                    setSkjerm({ bane: i });
-                  }}
-                >
-                  <span className="kl-nr">{i + 1}</span>
-                  <span className="kl-banetekst">
-                    <b>{b.navn}</b>
-                    <small>{apen ? b.beskrivelse : "Klar den forrige banen først"}</small>
-                  </span>
-                  <span className="kl-stjerner" aria-label={stjerner === undefined ? "Ikke klart ennå" : `${stjerner} av 3 stjerner`}>
-                    {stjerner === undefined ? "" : "★★★".slice(0, stjerner) + "☆☆☆".slice(0, 3 - stjerner)}
-                  </span>
-                </button>
-              </li>
-            );
-          })}
-        </ol>
+        {verdener.map((verden) => (
+          <section key={verden.id} className="kl-verden">
+            <h2 className="kt">{verden.navn}</h2>
+            <ol className="kl-baner">
+              {verden.baner.map((b, i) => {
+                const apen = i === 0 || verden.baner[i - 1]!.id in fremdrift;
+                const stjerner = fremdrift[b.id];
+                return (
+                  <li key={b.id}>
+                    <button
+                      type="button"
+                      disabled={!apen}
+                      onClick={() => {
+                        vekk();
+                        setSkjerm({ bane: baner.indexOf(b) });
+                      }}
+                    >
+                      <span className={`kl-nr kl-${verden.id}`}>{i + 1}</span>
+                      <span className="kl-banetekst">
+                        <b>{b.navn}</b>
+                        <small>{apen ? b.beskrivelse : "Klar den forrige banen først"}</small>
+                        <span className={`kl-niva kl-niva-${b.niva}`}>{NIVA[b.niva]}</span>
+                      </span>
+                      <span className="kl-stjerner" aria-label={stjerner === undefined ? "Ikke klart ennå" : `${stjerner} av 3 stjerner`}>
+                        {stjerner === undefined ? "" : "★★★".slice(0, stjerner) + "☆☆☆".slice(0, 3 - stjerner)}
+                      </span>
+                    </button>
+                  </li>
+                );
+              })}
+            </ol>
+          </section>
+        ))}
       </>
     );
   }
@@ -201,30 +214,44 @@ function Banen({
     setRunde((r) => r + 1);
   };
 
+  // Banen tar hele skjermen, så man slipper å scrolle. Siden bak skal ikke kunne scrolles imens.
+  useEffect(() => {
+    const html = document.documentElement;
+    const for_ = html.style.overflow;
+    html.style.overflow = "hidden";
+    return () => {
+      html.style.overflow = for_;
+    };
+  }, []);
+
   return (
-    <>
-      <div className="kl-topp">
-        <button type="button" className="lenke kl-tilbake" onClick={tilbake}>
-          ← Banene
+    <div className="kl-fullskjerm" role="dialog" aria-modal="true" aria-label={`Klemløpet: ${bane.navn}`}>
+      <div className="kl-linje">
+        <button type="button" className="kl-lukk" onClick={tilbake} aria-label="Tilbake til banene">
+          ←
         </button>
+        <span className="kl-tittel">{bane.navn}</span>
+        <span className="kl-hud" aria-live="polite">
+          <span className="kl-hud-stjerner" aria-label={`${status.stjerner.filter(Boolean).length} av 3 stjerner`}>
+            {status.stjerner.map((s) => (s ? "★" : "☆")).join("")}
+          </span>
+          <span>{status.dunk === 1 ? "1 dunk" : `${status.dunk} dunk`}</span>
+        </span>
         <button
           type="button"
-          className="lenke"
+          className="kl-lukk"
           aria-pressed={lyd}
+          aria-label={lyd ? "Slå av lyden" : "Slå på lyden"}
           onClick={() => {
             vekk();
             settLyd(!lyd);
             setLyd(!lyd);
           }}
         >
-          {lyd ? "Lyd på" : "Lyd av"}
+          {lyd ? "🔊" : "🔇"}
         </button>
       </div>
-      <div className="kl-skall">
-        <div className="kl-hud" aria-live="polite">
-          <span>{status.stjerner.map((s) => (s ? "★" : "☆")).join("")}</span>
-          <span>{status.dunk === 1 ? "1 dunk" : `${status.dunk} dunk`}</span>
-        </div>
+      <div className="kl-flate">
         <div className="kl-skjerm">
           <canvas
             ref={lerret}
@@ -246,14 +273,16 @@ function Banen({
                 <button type="button" className={neste ? "sekundar" : "primar"} onClick={spillIgjen}>
                   Spill igjen
                 </button>
+                {!neste && (
+                  <button type="button" className="sekundar" onClick={tilbake}>
+                    Banene
+                  </button>
+                )}
               </div>
             </div>
           )}
         </div>
       </div>
-      <p className="dempet liten" style={{ textAlign: "center" }}>
-        {bane.navn}: dra {barn.navn} til {forelder.navn}, og plukk stjernene på veien.
-      </p>
-    </>
+    </div>
   );
 }
