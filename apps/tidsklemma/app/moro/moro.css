@@ -170,3 +170,11 @@
 .dr-rytter { box-shadow: 0 0 0 4px #ffc83d !important; }
 @keyframes dr-hopp { 50% { transform: translateY(-12px); } }
 @media (prefers-reduced-motion: reduce) { .dr-feiring-ansikter > span { animation: none; } }
+
+/* Stemmevelgeren på Moro-siden */
+.moro-stemme { margin-top: 20px; display: grid; gap: 8px; justify-items: start; }
+.moro-stemme .kort { width: 100%; display: grid; gap: 10px; }
+.moro-stemmer { display: grid; gap: 6px; }
+.moro-stemmer button { display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-height: 52px; padding: 8px 12px; border: 1.5px solid #e6d9c2; border-radius: 12px; background: var(--felt); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.moro-stemmer button[aria-checked="true"] { border-color: var(--brun); box-shadow: inset 0 0 0 1px var(--brun); }
+.moro-stemmer small { color: var(--dempet); font-size: 13px; }

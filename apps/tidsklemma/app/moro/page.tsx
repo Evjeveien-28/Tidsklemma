@@ -2,6 +2,7 @@ import Link from "next/link";
 import { Ikon } from "../ikoner";
 import { Side } from "../side";
 import "./moro.css";
+import { Stemmevelger } from "./stemmevelger";
 
 /** Morsomme ting for hele familien, som fliser. */
 const ting = [
@@ -29,6 +30,7 @@ export default function Moro() {
           <small>Har du en idé?</small>
         </div>
       </div>
+      <Stemmevelger />
     </Side>
   );
 }

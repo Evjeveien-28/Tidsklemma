@@ -6,15 +6,43 @@
 import { erLydPa } from "./lyd";
 
 let stemme: SpeechSynthesisVoice | null = null;
+const NOKKEL = "moro:stemme";
+
+/** Alle stemmene telefonen gir appen, de norske først, så dansk og svensk, så resten. */
+export function stemmer(): SpeechSynthesisVoice[] {
+  if (typeof speechSynthesis === "undefined") return [];
+  const rang = (v: SpeechSynthesisVoice) => (/^(nb|no|nn)\b/i.test(v.lang) ? 0 : /^(da|sv)\b/i.test(v.lang) ? 1 : 2);
+  return [...speechSynthesis.getVoices()].sort((a, b) => rang(a) - rang(b) || a.name.localeCompare(b.name, "nb"));
+}
+
+/** Stemmen som er valgt i stemmevelgeren, som voiceURI. Lagres bare på denne telefonen. */
+export function valgtStemme(): string | null {
+  try {
+    return localStorage.getItem(NOKKEL);
+  } catch {
+    return null;
+  }
+}
+
+/** Velg en stemme, eller `null` for å la appen velge selv. */
+export function velgStemme(uri: string | null) {
+  try {
+    if (uri) localStorage.setItem(NOKKEL, uri);
+    else localStorage.removeItem(NOKKEL);
+  } catch {}
+  stemme = finnStemme();
+}
 
 function finnStemme() {
   if (typeof speechSynthesis === "undefined") return null;
   const alle = speechSynthesis.getVoices();
-  // Henrik er familiens valg. De bedre stemmene heter noe med «Premium», «Enhanced», «Forbedret», «Natural»
-  // eller «Neural», og de velges foran de vanlige. Rekkefølgen er altså forbedret Henrik, en annen forbedret
-  // stemme, vanlige Henrik og til slutt den første norske.
+  const valgt = valgtStemme();
+  const funnet = valgt ? alle.find((v) => v.voiceURI === valgt) : undefined;
+  if (funnet) return funnet;
+  // Uten eget valg: forbedrede stemmer foran vanlige, og Henrik foran andre. Om en stemme er forbedret, står
+  // det i navnet eller i voiceURI («Premium», «Enhanced», «Forbedret», «Natural» eller «Neural»).
   const god = (v: SpeechSynthesisVoice) =>
-    (/premium|enhanced|forbedret|natural|neural/i.test(v.name) ? 0 : 2) + (/henrik/i.test(v.name) ? 0 : 1);
+    (/premium|enhanced|forbedret|natural|neural/i.test(`${v.name} ${v.voiceURI}`) ? 0 : 2) + (/henrik/i.test(`${v.name} ${v.voiceURI}`) ? 0 : 1);
   const beste = (re: RegExp) => alle.filter((v) => re.test(v.lang)).sort((a, b) => god(a) - god(b))[0];
   return beste(/^(nb|no|nn)\b/i) ?? beste(/^(da|sv)\b/i) ?? null;
 }
@@ -29,7 +57,6 @@ export function si(tekst: string, ko = false): SpeechSynthesisUtterance | null {
   u.lang = stemme?.lang ?? "nb-NO";
   if (stemme) u.voice = stemme;
   u.rate = 0.95;
-  u.pitch = 1.15;
   if (!ko) speechSynthesis.cancel();
   speechSynthesis.speak(u);
   return u;
