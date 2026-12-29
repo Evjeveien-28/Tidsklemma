@@ -3,6 +3,8 @@ import { createClient } from "@hjem/db/server";
 import { Side } from "../../../side";
 import { endrePerson, slettPerson } from "../../actions";
 import { FARGER, hentPersoner } from "../../personer";
+import { hentAnsikter } from "../../ansikter";
+import { Ansikt } from "./ansikt";
 import { SlettPersonKnapp } from "./slett-knapp";
 
 export default async function EndrePerson({
@@ -21,12 +23,14 @@ export default async function EndrePerson({
     supabase.auth.getClaims(),
   ]);
   if (!person) notFound();
-  const andre = (await hentPersoner(supabase, person.household_id)).filter((p) => p.id !== person.id);
+  const [alle, ansikter] = await Promise.all([hentPersoner(supabase, person.household_id), hentAnsikter(supabase, person.household_id)]);
+  const andre = alle.filter((p) => p.id !== person.id);
   const erMeg = person.user_id !== null && person.user_id === meg?.claims.sub;
   const kanEndreNavn = person.user_id === null || erMeg;
 
   return (
     <Side tittel={person.navn} tilbake={{ href: "/husstand", navn: "Husstanden" }}>
+      <Ansikt person={person.id} navn={person.navn} farge={person.farge} url={ansikter.get(person.id) ?? null} />
       <form action={endrePerson}>
         <input type="hidden" name="person" value={person.id} />
         {kanEndreNavn ? (

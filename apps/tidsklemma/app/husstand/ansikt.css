@@ -1,0 +1,11 @@
+/* Ansiktsbilder av personene i husstanden */
+.ansikt-bilde { display: inline-grid; place-items: center; flex: none; border-radius: 50%; object-fit: cover; color: #fff; font-weight: 700; box-shadow: inset 0 0 0 1.5px rgba(0, 0, 0, 0.12); }
+.ansikt-felt { display: flex; gap: 16px; align-items: center; margin: 4px 0 18px; }
+.ansikt-knapper { display: flex; flex-wrap: wrap; gap: 8px; }
+.ansikt-knapper form { display: contents; }
+.klipper { display: flex; flex-direction: column; align-items: center; gap: 12px; margin: 8px 0 18px; }
+.klipper-vindu { position: relative; width: min(100%, 300px); aspect-ratio: 1; border-radius: 16px; overflow: hidden; background: var(--valnott); touch-action: none; cursor: grab; }
+.klipper-vindu canvas { display: block; width: 100%; height: 100%; }
+.klipper-vindu::after { content: ""; position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgb(42 26 16 / 0.55); outline: 3px solid #fff; pointer-events: none; }
+.klipper input[type="range"] { width: min(100%, 300px); accent-color: var(--brun); }
+.klipper .knapperad { display: flex; gap: 8px; }
