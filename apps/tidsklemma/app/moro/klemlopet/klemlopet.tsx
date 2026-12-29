@@ -5,7 +5,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { AnsiktBilde } from "../../husstand/ansikt-bilde";
 import { NIVA, baner, verdener, type Bane } from "./baner";
 import { Feiring } from "./feiring";
-import { settLyd, vekk } from "./lyd";
+import { settLyd, vekk } from "../lyd";
 import type { Spill, Status } from "./motor";
 
 export type SpillPerson = { id: string; navn: string; farge: string; alder: number | null; bilde: string | null };

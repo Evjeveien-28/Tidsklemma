@@ -5,7 +5,7 @@
  */
 import { BREDDE as W, HOYDE as H, R_BARN as R, R_FORELDER as RF, type Bane, type Bevegelig, type Bru, type Punkt, type Tidsstyrt } from "./baner";
 import { erAktiv, fasen, overlapper, plass, tilAktiv, trefferBevegelig, trefferFast } from "./fysikk";
-import { lyder } from "./lyd";
+import { lyder } from "../lyd";
 
 export type Ansikt = { navn: string; farge: string; bilde: HTMLImageElement | null };
 export type Status = { stjerner: boolean[]; dunk: number };
@@ -30,6 +30,9 @@ export function lagSpill(
   let siste = performance.now();
   let ramme = 0;
   const partikler: Partikkel[] = [];
+  // Dinosaurene promper av og til: en grønn sky bak dem og en liten lyd. Første gang etter 3 til 9 sekunder.
+  const nestePrompe = bane.bevegelige.map(() => 3 + Math.random() * 6);
+  const skyer: { x: number; y: number; liv: number; retning: number }[] = [];
   const naa = () => bane.bevegelige.map((b) => ({ ...plass(b, tid), b, vx: plass(b, tid + 0.03).x - plass(b, tid).x }));
 
   const storrelse = () => {
@@ -182,6 +185,15 @@ export function lagSpill(
       s.barn.x += (bane.mal.x - 30 - s.barn.x) * dt * 4;
       s.barn.y += (bane.mal.y + 16 - s.barn.y) * dt * 4;
     }
+    naa().forEach((m, i) => {
+      if (tid < nestePrompe[i]!) return;
+      nestePrompe[i] = tid + 7 + Math.random() * 9;
+      const retning = m.vx < 0 ? 1 : -1;
+      skyer.push({ x: m.x + retning * m.b.r * 0.9, y: m.y + m.b.r * 0.3, liv: 1.5, retning });
+      if (!s.vunnet) lyder.prompe(0.3);
+    });
+    for (const sky of skyer) sky.liv -= dt;
+    for (let i = skyer.length - 1; i >= 0; i--) if (skyer[i]!.liv <= 0) skyer.splice(i, 1);
     vugg = Math.max(0, vugg - dt);
     boble = Math.max(0, boble - dt);
     for (const p of partikler) {
@@ -743,6 +755,22 @@ export function lagSpill(
     bane.runde.forEach(tegnRund);
     naa().forEach(tegnBevegelig);
     for (const t of bane.tidsstyrte ?? []) if (t.tegning === "geysir") tegnGeysir(t, true);
+    for (const sky of skyer) {
+      const f = 1 - sky.liv / 1.5;
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, 0.95 * (1 - f * f));
+      for (const [ox, oy, rr, farge] of [[0, 0, 13, "#7fb84a"], [13, -9, 10, "#93c75e"], [-8, -13, 9, "#a6d374"], [6, 8, 8, "#8cc055"]] as const) {
+        ctx.fillStyle = farge;
+        sirkel(sky.x + sky.retning * (ox + f * 18), sky.y + oy - f * 12, rr * (0.7 + f * 1.3));
+        ctx.fill();
+      }
+      if (f < 0.6) {
+        ctx.font = "800 15px Nunito, system-ui, sans-serif";
+        ctx.fillStyle = "#3f6a1f";
+        ctx.fillText("prrt!", sky.x + sky.retning * 20 - 14, sky.y - 26 - f * 14);
+      }
+      ctx.restore();
+    }
     bane.stjerner.forEach((st, i) => {
       if (s.stjerner[i]) return;
       ctx.fillStyle = "#ffc400";
