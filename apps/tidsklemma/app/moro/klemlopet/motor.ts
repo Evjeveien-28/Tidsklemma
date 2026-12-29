@@ -266,30 +266,6 @@ export function lagSpill(
         sirkel(x, v.y + v.h / 2 + (i % 2 ? 2 : -1), v.h / 2);
         ctx.fill();
       }
-    } else if (v.tegning === "sofa") {
-      ctx.fillStyle = "#4a7dff";
-      rrect(v.x, v.y, v.b, v.h, 12);
-      ctx.fill();
-      ctx.fillStyle = "#6f98ff";
-      const n = Math.max(1, Math.round(v.b / 90));
-      const p = (v.b - 20) / n;
-      for (let i = 0; i < n; i++) (rrect(v.x + 10 + i * p, v.y + 5, p - 8, v.h - 10, 8), ctx.fill());
-    } else if (v.tegning === "hylle") {
-      ctx.fillStyle = "#a0673b";
-      rrect(v.x, v.y, v.b, v.h, 6);
-      ctx.fill();
-      const farger = ["#ff5a4e", "#ffd64a", "#2bb673", "#9b5de5", "#4a7dff"];
-      for (let i = 0; i * 38 + 40 < v.b; i++) (ctx.fillStyle = farger[i % farger.length]!), ctx.fillRect(v.x + 14 + i * 38, v.y + 5, 26, v.h - 10);
-    } else if (v.tegning === "seng") {
-      ctx.fillStyle = "#f4b9a8";
-      rrect(v.x, v.y, v.b, v.h, 10);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      rrect(v.x + 6, v.y + 6, v.b * 0.3, v.h - 12, 8);
-      ctx.fill();
-    } else {
-      const farger = ["#ff5a4e", "#ffd64a", "#2bb673", "#4a7dff"];
-      for (let i = 0; i * 28 + 26 <= v.b; i++) (ctx.fillStyle = farger[i % farger.length]!), rrect(v.x + 2 + i * 28, v.y, 26, v.h, 5), ctx.fill();
     }
   };
 
@@ -397,32 +373,6 @@ export function lagSpill(
         sirkel(c.x + Math.sin(i * 2.1 + f * 3) * 8, c.y - c.r * 0.1 - f * c.r * 1.5, 7 + f * 12);
         ctx.fill();
       }
-    } else if (c.tegning === "bord") {
-      ctx.fillStyle = "#c98b5f";
-      sirkel(c.x, c.y, c.r);
-      ctx.fill();
-      ctx.fillStyle = "#fff";
-      sirkel(c.x - 8, c.y - 4, c.r * 0.28);
-      ctx.fill();
-    } else if (c.tegning === "plante") {
-      ctx.fillStyle = "#e07a4f";
-      sirkel(c.x, c.y, c.r);
-      ctx.fill();
-      ctx.fillStyle = "#2bb673";
-      for (let i = 0; i < 6; i++) {
-        const v = (i / 6) * Math.PI * 2 + tid * 0.3;
-        ctx.beginPath();
-        ctx.ellipse(c.x + Math.cos(v) * c.r * 0.46, c.y + Math.sin(v) * c.r * 0.46, c.r * 0.5, c.r * 0.27, v, 0, Math.PI * 2);
-        ctx.fill();
-      }
-    } else {
-      ctx.fillStyle = "#9b5de5";
-      sirkel(c.x, c.y, c.r);
-      ctx.fill();
-      ctx.strokeStyle = "#b98af0";
-      ctx.lineWidth = 3;
-      sirkel(c.x, c.y, c.r * 0.6);
-      ctx.stroke();
     }
   };
 
@@ -565,78 +515,15 @@ export function lagSpill(
       ctx.beginPath();
       ctx.ellipse(x + 8, y + 22, b.r * 0.8, b.r * 0.3, 0, 0, Math.PI * 2);
       ctx.fill();
-    } else skygge(() => sirkel(x, y, b.r * (b.tegning === "trex" || b.tegning === "triceratops" || b.tegning === "babydino" ? 0.8 : 1)));
-    if (b.tegning === "trex" || b.tegning === "babydino" || b.tegning === "triceratops" || b.tegning === "ptero") {
-      ctx.save();
-      ctx.translate(x, y + (b.tegning === "ptero" ? Math.sin(tid * 4) * 3 : 4));
-      if (m.vx < 0) ctx.scale(-1, 1);
-      if (b.tegning === "trex") dino(b.r, "#4caf50", "#c7e8a0", true);
-      else if (b.tegning === "babydino") dino(b.r, "#f2b84b", "#fde7b0", false);
-      else if (b.tegning === "triceratops") triceratops(b.r);
-      else ptero(b.r * 1.3);
-      ctx.restore();
-      return;
-    }
-    if (b.tegning === "robot") {
-      ctx.fillStyle = "#3b3a4a";
-      sirkel(x, y, b.r);
-      ctx.fill();
-      ctx.fillStyle = "#5b5a70";
-      sirkel(x, y, b.r - 6);
-      ctx.fill();
-      ctx.fillStyle = Math.sin(tid * 6) > 0 ? "#2bb673" : "#9ff0c4";
-      sirkel(x, y - 8, 4);
-      ctx.fill();
-    } else if (b.tegning === "ball") {
-      ctx.fillStyle = "#ff5a4e";
-      sirkel(x, y, b.r);
-      ctx.fill();
-      ctx.save();
-      sirkel(x, y, b.r);
-      ctx.clip();
-      ctx.fillStyle = "#fff";
-      ctx.translate(x, y);
-      ctx.rotate(tid * 4);
-      ctx.fillRect(-b.r, -4, b.r * 2, 8);
-      ctx.restore();
-    } else {
-      ctx.fillStyle = "#ffd64a";
-      rrect(x - b.r * 1.3, y - b.r * 0.8, b.r * 2.6, b.r * 1.6, 8);
-      ctx.fill();
-      ctx.fillStyle = "#9fd3ff";
-      rrect(x - b.r * 0.5, y - b.r * 0.55, b.r, b.r * 1.1, 4);
-      ctx.fill();
-      ctx.fillStyle = "#221c45";
-      for (const ox of [-0.85, 0.85]) for (const oy of [-0.85, 0.85]) (sirkel(x + ox * b.r, y + oy * b.r, 5), ctx.fill());
-    }
-  };
-
-  const tegnTregulv = () => {
-    ctx.fillStyle = "#f0d9b0";
-    ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "#dcbf8d";
-    ctx.lineWidth = 2;
-    for (let y = 0; y < H; y += 40) {
-      ctx.beginPath();
-      ctx.moveTo(0, y);
-      ctx.lineTo(W, y);
-      ctx.stroke();
-      for (let x = ((y / 40) % 2) * 60; x < W; x += 120) {
-        ctx.beginPath();
-        ctx.moveTo(x, y);
-        ctx.lineTo(x, y + 40);
-        ctx.stroke();
-      }
-    }
-    for (const t of bane.tepper) {
-      ctx.fillStyle = t.farge;
-      rrect(t.x, t.y, t.b, t.h, 24);
-      ctx.fill();
-      ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
-      ctx.lineWidth = 4;
-      rrect(t.x + 10, t.y + 10, t.b - 20, t.h - 20, 18);
-      ctx.stroke();
-    }
+    } else skygge(() => sirkel(x, y, b.r * 0.8));
+    ctx.save();
+    ctx.translate(x, y + (b.tegning === "ptero" ? Math.sin(tid * 4) * 3 : 4));
+    if (m.vx < 0) ctx.scale(-1, 1);
+    if (b.tegning === "trex") dino(b.r, "#4caf50", "#c7e8a0", true);
+    else if (b.tegning === "babydino") dino(b.r, "#f2b84b", "#fde7b0", false);
+    else if (b.tegning === "triceratops") triceratops(b.r);
+    else ptero(b.r * 1.3);
+    ctx.restore();
   };
 
   const tegnGress = () => {
@@ -666,8 +553,7 @@ export function lagSpill(
 
   const tegn = () => {
     ctx.setTransform(lerret.width / W, 0, 0, lerret.height / H, 0, 0);
-    if (bane.tema === "dino") tegnGress();
-    else tegnTregulv();
+    tegnGress();
     ctx.fillStyle = "rgba(255, 214, 74, 0.35)";
     rrect(bane.start.x - 40, bane.start.y - 38, 80, 76, 18);
     ctx.fill();

@@ -11,10 +11,10 @@ export type Rektangel = {
   y: number;
   b: number;
   h: number;
-  tegning: "hylle" | "sofa" | "klosser" | "seng" | "lava" | "elv" | "steinvegg" | "stokk";
+  tegning: "lava" | "elv" | "steinvegg" | "stokk";
 };
-export type Rund = { x: number; y: number; r: number; tegning: "bord" | "plante" | "puff" | "stein" | "bregne" | "reir" | "vulkan" | "palme" };
-export type Figur = "robot" | "bil" | "ball" | "trex" | "triceratops" | "babydino" | "ptero";
+export type Rund = { x: number; y: number; r: number; tegning: "stein" | "bregne" | "reir" | "vulkan" | "palme" };
+export type Figur = "trex" | "triceratops" | "babydino" | "ptero";
 /**
  * Noe som beveger seg: fram og tilbake mellom to punkter, rundt i en sirkel, eller rundt og rundt en rute.
  * `fase` flytter startpunktet: for linje og rute er det en andel av veien (0 til 1), for sirkel en vinkel.
@@ -29,8 +29,6 @@ export type Teppe = { x: number; y: number; b: number; h: number; farge: string 
 
 export type Bane = {
   id: string;
-  /** Stue har tregulv og tepper, dino har gress og sandflekker. */
-  tema: "stue" | "dino";
   /** 1 er lett, 2 middels og 3 vanskelig. */
   niva: 1 | 2 | 3;
   navn: string;
@@ -54,65 +52,9 @@ export const NIVA = { 1: "Lett", 2: "Middels", 3: "Vanskelig" } as const;
 const SAND = "#e9d79a";
 const MOSE = "#8fc45a";
 
-const stua: Bane[] = [
-  {
-    id: "stuegulvet",
-    tema: "stue",
-    niva: 1,
-    navn: "Stuegulvet",
-    beskrivelse: "Sofa, bord og en plante i veien",
-    start: { x: 60, y: 500 },
-    mal: { x: 300, y: 70 },
-    stjerner: [{ x: 55, y: 345 }, { x: 235, y: 235 }, { x: 190, y: 85 }],
-    tepper: [{ x: 205, y: 20, b: 140, h: 100, farge: "#9fd8c9" }, { x: 30, y: 150, b: 170, h: 110, farge: "#f4b9a8" }],
-    rektangler: [{ x: 110, y: 330, b: 250, h: 30, tegning: "sofa" }],
-    runde: [{ x: 115, y: 200, r: 32, tegning: "bord" }, { x: 325, y: 250, r: 24, tegning: "plante" }],
-    bevegelige: [],
-  },
-  {
-    id: "robotstovsugeren",
-    tema: "stue",
-    niva: 2,
-    navn: "Robotstøvsugeren",
-    beskrivelse: "Den kjører fram og tilbake. Vent til den er borte",
-    start: { x: 60, y: 500 },
-    mal: { x: 300, y: 64 },
-    stjerner: [{ x: 300, y: 395 }, { x: 45, y: 230 }, { x: 160, y: 90 }],
-    tepper: [{ x: 205, y: 15, b: 140, h: 100, farge: "#9fd8c9" }],
-    rektangler: [
-      { x: 0, y: 140, b: 210, h: 26, tegning: "hylle" },
-      { x: 96, y: 290, b: 264, h: 28, tegning: "sofa" },
-      { x: 0, y: 410, b: 90, h: 24, tegning: "klosser" },
-    ],
-    runde: [{ x: 288, y: 228, r: 30, tegning: "bord" }, { x: 60, y: 60, r: 26, tegning: "plante" }],
-    bevegelige: [{ type: "linje", fra: { x: 190, y: 360 }, til: { x: 330, y: 360 }, fart: 70, r: 24, tegning: "robot" }],
-  },
-  {
-    id: "lekerotet",
-    tema: "stue",
-    niva: 3,
-    navn: "Lekerotet",
-    beskrivelse: "Vent til ballen og lekebilen er borte",
-    start: { x: 60, y: 510 },
-    mal: { x: 300, y: 58 },
-    stjerner: [{ x: 305, y: 480 }, { x: 180, y: 320 }, { x: 45, y: 172 }],
-    tepper: [{ x: 100, y: 240, b: 160, h: 160, farge: "#c7d4f7" }],
-    rektangler: [
-      { x: 0, y: 410, b: 200, h: 24, tegning: "klosser" },
-      { x: 160, y: 180, b: 200, h: 24, tegning: "klosser" },
-    ],
-    runde: [{ x: 40, y: 330, r: 22, tegning: "puff" }],
-    bevegelige: [
-      { type: "sirkel", senter: { x: 180, y: 320 }, radius: 60, fart: 1.4, r: 18, tegning: "ball" },
-      { type: "linje", fra: { x: 70, y: 112 }, til: { x: 250, y: 112 }, fart: 60, r: 20, tegning: "bil" },
-    ],
-  },
-];
-
 const dinodalen: Bane[] = [
   {
     id: "dinoeggene",
-    tema: "dino",
     niva: 1,
     navn: "Dinoeggene",
     beskrivelse: "Gå rundt reiret, så ikke eggene knuser",
@@ -132,7 +74,6 @@ const dinodalen: Bane[] = [
   },
   {
     id: "bregneskogen",
-    tema: "dino",
     niva: 1,
     navn: "Bregneskogen",
     beskrivelse: "En liten dinosaur rusler forbi. Vent på den",
@@ -152,8 +93,21 @@ const dinodalen: Bane[] = [
     bevegelige: [{ type: "linje", fra: { x: 40, y: 275 }, til: { x: 320, y: 275 }, fart: 40, r: 18, tegning: "babydino" }],
   },
   {
+    // id-en er fra da banen het Stuegulvet, så stjernene som er tatt følger med.
+    id: "stuegulvet",
+    niva: 1,
+    navn: "Steinsletta",
+    beskrivelse: "En stokk, en stein og en bregne i veien",
+    start: { x: 60, y: 500 },
+    mal: { x: 300, y: 70 },
+    stjerner: [{ x: 55, y: 345 }, { x: 235, y: 235 }, { x: 190, y: 85 }],
+    tepper: [{ x: 205, y: 20, b: 140, h: 100, farge: SAND }, { x: 30, y: 150, b: 170, h: 110, farge: MOSE }],
+    rektangler: [{ x: 110, y: 330, b: 250, h: 30, tegning: "stokk" }],
+    runde: [{ x: 115, y: 200, r: 32, tegning: "stein" }, { x: 325, y: 250, r: 24, tegning: "bregne" }],
+    bevegelige: [],
+  },
+  {
     id: "triceratopsene",
-    tema: "dino",
     niva: 2,
     navn: "Triceratopsene",
     beskrivelse: "To triceratopser tramper fram og tilbake",
@@ -169,8 +123,25 @@ const dinodalen: Bane[] = [
     ],
   },
   {
+    // id-en er fra da banen het Robotstøvsugeren, så stjernene som er tatt følger med.
+    id: "robotstovsugeren",
+    niva: 2,
+    navn: "Steinmuren",
+    beskrivelse: "En triceratopsunge tramper fram og tilbake. Vent til den er borte",
+    start: { x: 60, y: 500 },
+    mal: { x: 300, y: 64 },
+    stjerner: [{ x: 300, y: 395 }, { x: 45, y: 230 }, { x: 160, y: 90 }],
+    tepper: [{ x: 205, y: 15, b: 140, h: 100, farge: SAND }],
+    rektangler: [
+      { x: 0, y: 140, b: 210, h: 26, tegning: "steinvegg" },
+      { x: 96, y: 290, b: 264, h: 28, tegning: "stokk" },
+      { x: 0, y: 410, b: 90, h: 24, tegning: "steinvegg" },
+    ],
+    runde: [{ x: 288, y: 228, r: 30, tegning: "stein" }, { x: 60, y: 60, r: 26, tegning: "palme" }],
+    bevegelige: [{ type: "linje", fra: { x: 190, y: 360 }, til: { x: 330, y: 360 }, fart: 70, r: 24, tegning: "triceratops" }],
+  },
+  {
     id: "elva",
-    tema: "dino",
     niva: 2,
     navn: "Elva",
     beskrivelse: "Over brua mens flygeøglen sirkler",
@@ -187,8 +158,27 @@ const dinodalen: Bane[] = [
     bevegelige: [{ type: "sirkel", senter: { x: 190, y: 280 }, radius: 88, fart: 1.2, r: 20, tegning: "ptero" }],
   },
   {
+    // id-en er fra da banen het Lekerotet, så stjernene som er tatt følger med.
+    id: "lekerotet",
+    niva: 3,
+    navn: "Dinoungene",
+    beskrivelse: "En flygeøgle sirkler, og en dinounge springer forbi",
+    start: { x: 60, y: 510 },
+    mal: { x: 300, y: 58 },
+    stjerner: [{ x: 305, y: 480 }, { x: 180, y: 320 }, { x: 45, y: 172 }],
+    tepper: [{ x: 100, y: 240, b: 160, h: 160, farge: SAND }],
+    rektangler: [
+      { x: 0, y: 410, b: 200, h: 24, tegning: "stokk" },
+      { x: 160, y: 180, b: 200, h: 24, tegning: "steinvegg" },
+    ],
+    runde: [{ x: 40, y: 330, r: 22, tegning: "reir" }],
+    bevegelige: [
+      { type: "sirkel", senter: { x: 180, y: 320 }, radius: 60, fart: 1.4, r: 18, tegning: "ptero" },
+      { type: "linje", fra: { x: 70, y: 112 }, til: { x: 250, y: 112 }, fart: 60, r: 20, tegning: "babydino" },
+    ],
+  },
+  {
     id: "vulkanen",
-    tema: "dino",
     niva: 3,
     navn: "Vulkanen",
     beskrivelse: "Rundt vulkanen, forbi lava og to flygeøgler",
@@ -208,7 +198,6 @@ const dinodalen: Bane[] = [
   },
   {
     id: "trexdalen",
-    tema: "dino",
     niva: 3,
     navn: "T-rex-dalen",
     beskrivelse: "T-rexen går runden sin, og ungen dens passer porten",
@@ -230,10 +219,10 @@ const dinodalen: Bane[] = [
 
 export type Verden = { id: string; navn: string; baner: Bane[] };
 
-/** Banene i verdener. Hver verden låses opp bane for bane, men alle verdener er åpne fra start. */
-export const verdener: Verden[] = [
-  { id: "dino", navn: "Dinodalen", baner: dinodalen },
-  { id: "stua", navn: "Stua", baner: stua },
-];
+/**
+ * Banene i verdener, fra lett til vanskelig. Hver verden låses opp bane for bane, og alle verdener er åpne fra
+ * start. Foreløpig er det bare Dinodalen.
+ */
+export const verdener: Verden[] = [{ id: "dino", navn: "Dinodalen", baner: dinodalen }];
 
 export const baner: Bane[] = verdener.flatMap((v) => v.baner);

@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { AnsiktBilde } from "../../husstand/ansikt-bilde";
 import { NIVA, baner, verdener, type Bane } from "./baner";
+import { Feiring } from "./feiring";
 import { settLyd, vekk } from "./lyd";
 import type { Spill, Status } from "./motor";
 
@@ -258,31 +259,23 @@ function Banen({
             onPointerDown={vekk}
             aria-label={`${bane.navn}: dra ${barn.navn} til ${forelder.navn} uten å treffe noe`}
           />
-          {resultat && (
-            <div className="kl-ferdig">
-              <b>Klem!</b>
-              <span>
-                {resultat.stjerner.filter(Boolean).length} av 3 stjerner · {resultat.dunk} dunk
-              </span>
-              <div className="kl-knapper">
-                {neste && (
-                  <button type="button" className="primar" onClick={neste}>
-                    Neste bane
-                  </button>
-                )}
-                <button type="button" className={neste ? "sekundar" : "primar"} onClick={spillIgjen}>
-                  Spill igjen
-                </button>
-                {!neste && (
-                  <button type="button" className="sekundar" onClick={tilbake}>
-                    Banene
-                  </button>
-                )}
-              </div>
-            </div>
-          )}
         </div>
       </div>
+      {resultat && (
+        <Feiring barn={barn} forelder={forelder} stjerner={resultat.stjerner.filter(Boolean).length} dunk={resultat.dunk}>
+          {neste && (
+            <button type="button" className="primar" onClick={neste} autoFocus>
+              Neste bane
+            </button>
+          )}
+          <button type="button" className={neste ? "sekundar" : "primar"} onClick={spillIgjen} autoFocus={!neste}>
+            Spill igjen
+          </button>
+          <button type="button" className="sekundar" onClick={tilbake}>
+            Banene
+          </button>
+        </Feiring>
+      )}
     </div>
   );
 }

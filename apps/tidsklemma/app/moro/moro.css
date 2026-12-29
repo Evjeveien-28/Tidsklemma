@@ -16,10 +16,7 @@
 .kl-banetekst small { color: var(--dempet); }
 .kl-stjerner { flex: none; color: #c9962e; font-size: 18px; letter-spacing: 1px; }
 .kl-skjerm canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
-.kl-ferdig { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; padding: 24px; text-align: center; color: #fff; background: linear-gradient(transparent 40%, rgb(42 26 16 / 0.85)); }
-.kl-ferdig b { font-size: 40px; line-height: 1; }
 .kl-knapper { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
-.kl-ferdig .sekundar { color: var(--valnott); font: inherit; font-weight: 600; }
 
 /* Banen tar hele skjermen. Feltet er 9 : 14 og blir så stort som plassen tillater. */
 .kl-fullskjerm {
@@ -41,3 +38,16 @@
 .kl-niva-2 { background: #fbe7b5; color: #7a5410; }
 .kl-niva-3 { background: #f8d0c8; color: #8a2b1c; }
 .kl-dino { background: #4f9a3a; }
+
+/* Feiringen når man er fram: hele skjermen, med hodene og hjertet på et lerret bak teksten og knappene. */
+.kl-feiring { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; justify-content: space-between; color: var(--valnott); text-align: center; animation: kl-inn 0.25s ease-out; }
+.kl-feiring canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+.kl-feiring-topp { position: relative; display: flex; flex-direction: column; align-items: center; gap: 2px; padding: calc(env(safe-area-inset-top, 0px) + 24px) 16px 0; animation: kl-tekst 0.6s 0.7s both cubic-bezier(0.3, 1.6, 0.6, 1); }
+.kl-feiring-topp b { font-size: clamp(48px, 15vw, 76px); line-height: 1; color: #e8364f; text-shadow: 0 3px 0 #fff, 0 6px 14px rgb(232 54 79 / 0.3); }
+.kl-feiring-topp span { font-weight: 700; font-size: 18px; }
+.kl-feiring-stjerner { color: #b07a10; letter-spacing: 1px; }
+.kl-feiring-knapper { position: relative; display: flex; flex-wrap: wrap; justify-content: center; gap: 10px; padding: 0 16px calc(env(safe-area-inset-bottom, 0px) + 24px); animation: kl-tekst 0.5s 1.1s both ease-out; }
+.kl-feiring-knapper .sekundar { color: var(--valnott); font: inherit; font-weight: 600; }
+@keyframes kl-inn { from { opacity: 0; } }
+@keyframes kl-tekst { from { opacity: 0; transform: translateY(16px) scale(0.85); } }
+@media (prefers-reduced-motion: reduce) { .kl-feiring, .kl-feiring-topp, .kl-feiring-knapper { animation: none; } }
