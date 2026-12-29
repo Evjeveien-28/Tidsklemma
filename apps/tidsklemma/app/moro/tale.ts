@@ -10,8 +10,11 @@ let stemme: SpeechSynthesisVoice | null = null;
 function finnStemme() {
   if (typeof speechSynthesis === "undefined") return null;
   const alle = speechSynthesis.getVoices();
-  // De bedre stemmene heter noe med «Premium», «Enhanced», «Forbedret», «Natural» eller «Neural». De velges først.
-  const god = (v: SpeechSynthesisVoice) => (/premium|enhanced|forbedret|natural|neural/i.test(v.name) ? 0 : 1);
+  // Henrik er familiens valg. De bedre stemmene heter noe med «Premium», «Enhanced», «Forbedret», «Natural»
+  // eller «Neural», og de velges foran de vanlige. Rekkefølgen er altså forbedret Henrik, en annen forbedret
+  // stemme, vanlige Henrik og til slutt den første norske.
+  const god = (v: SpeechSynthesisVoice) =>
+    (/premium|enhanced|forbedret|natural|neural/i.test(v.name) ? 0 : 2) + (/henrik/i.test(v.name) ? 0 : 1);
   const beste = (re: RegExp) => alle.filter((v) => re.test(v.lang)).sort((a, b) => god(a) - god(b))[0];
   return beste(/^(nb|no|nn)\b/i) ?? beste(/^(da|sv)\b/i) ?? null;
 }
