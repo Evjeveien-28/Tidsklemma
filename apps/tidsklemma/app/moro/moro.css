@@ -1,0 +1,27 @@
+/* Moro: «Mer kommer» er ikke en lenke */
+.moro-snart { border-style: dashed; background: transparent; opacity: 0.7; }
+
+/* Klemløpet */
+.kl-personer { display: flex; flex-wrap: wrap; gap: 10px; margin: 0 0 16px; }
+.kl-person { display: flex; flex-direction: column; align-items: center; gap: 4px; width: 84px; padding: 8px 4px; border: 2px solid transparent; border-radius: 16px; background: none; font: inherit; color: inherit; cursor: pointer; }
+.kl-person span:last-child { font-size: 14px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.kl-person[aria-pressed="true"] { border-color: var(--brun); background: var(--felt); font-weight: 600; }
+.kl-person:focus-visible { outline: 3px solid var(--lyseblaa); outline-offset: 2px; }
+.kl-tilbake { margin-bottom: 10px; }
+.kl-topp { display: flex; justify-content: space-between; align-items: center; }
+.kl-baner { list-style: none; margin: 0; padding: 0; display: grid; gap: 10px; }
+.kl-baner button { display: flex; gap: 12px; align-items: center; width: 100%; min-height: 64px; padding: 10px 14px; border: 1.5px solid #e6d9c2; border-radius: 16px; background: var(--felt); font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.kl-baner button:disabled { opacity: 0.5; cursor: default; }
+.kl-nr { flex: none; display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--avokado); color: #fff; font-weight: 700; font-size: 18px; }
+.kl-banetekst { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.kl-banetekst small { color: var(--dempet); }
+.kl-stjerner { flex: none; color: #c9962e; font-size: 18px; letter-spacing: 1px; }
+.kl-skall { background: var(--valnott); border-radius: 30px; padding: 10px; max-width: 420px; margin: 6px auto 10px; }
+.kl-skjerm { position: relative; border-radius: 22px; overflow: hidden; aspect-ratio: 9 / 14; background: #f0d9b0; }
+.kl-skjerm canvas { display: block; width: 100%; height: 100%; touch-action: none; cursor: grab; }
+.kl-hud { display: flex; justify-content: space-between; padding: 0 8px 8px; font-weight: 700; color: var(--krem); }
+.kl-hud span:first-child { color: #ffd64a; letter-spacing: 2px; }
+.kl-ferdig { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 10px; padding: 24px; text-align: center; color: #fff; background: linear-gradient(transparent 40%, rgb(42 26 16 / 0.85)); }
+.kl-ferdig b { font-size: 40px; line-height: 1; }
+.kl-knapper { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.kl-ferdig .sekundar { color: var(--valnott); font: inherit; font-weight: 600; }

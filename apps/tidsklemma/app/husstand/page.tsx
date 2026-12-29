@@ -6,6 +6,8 @@ import { DatabaseFeil } from "../database-feil";
 import { alder, hentPersoner, type Person } from "./personer";
 import { Side } from "../side";
 import { DelInvitasjon } from "./del-invitasjon";
+import { hentAnsikter } from "./ansikter";
+import { AnsiktBilde } from "./ansikt-bilde";
 
 export default async function Husstand({
   searchParams,
@@ -27,11 +29,12 @@ export default async function Husstand({
     );
   }
 
-  const [{ data: medlemmer }, { data: invitasjoner }, { data: meg }, personer] = await Promise.all([
+  const [{ data: medlemmer }, { data: invitasjoner }, { data: meg }, personer, ansikter] = await Promise.all([
     supabase.rpc("husstandens_medlemmer", { hid: husstand.id }),
     supabase.from("household_invitations").select("email").eq("household_id", husstand.id).order("created_at"),
     supabase.auth.getClaims(),
     hentPersoner(supabase, husstand.id).catch((e: Error) => e),
+    hentAnsikter(supabase, husstand.id),
   ]);
   const minId = meg?.claims.sub;
   const epost = new Map((medlemmer as { user_id: string; email: string }[] | null)?.map((m) => [m.user_id, m.email]));
@@ -58,7 +61,11 @@ export default async function Husstand({
             {personer.map((p: Person) => (
               <li key={p.id}>
                 <Link href={`/husstand/person/${p.id}`} className="person-lenke">
-                  <span className="fargeprikk" style={{ background: p.farge }} aria-hidden="true" />
+                  {ansikter.has(p.id) ? (
+                    <AnsiktBilde navn={p.navn} farge={p.farge} url={ansikter.get(p.id)} storrelse={36} />
+                  ) : (
+                    <span className="fargeprikk" style={{ background: p.farge }} aria-hidden="true" />
+                  )}
                   <span className="pt">
                     <b>
                       {p.navn}

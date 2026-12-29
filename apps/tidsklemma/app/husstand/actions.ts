@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { createClient } from "@hjem/db/server";
+import { BOTTE, ansiktSti } from "./ansikter";
 import { FARGER, hentPersoner, ledigFarge, rensNavn } from "./personer";
 
 export async function inviter(formData: FormData) {
@@ -86,7 +87,42 @@ export async function slettPerson(formData: FormData) {
   const id = String(formData.get("person") ?? "");
   const supabase = await createClient();
   // Reglene i databasen tillater bare å slette personer uten app.
-  await supabase.from("household_people").delete().eq("id", id).is("user_id", null);
+  const { data: slettet } = await supabase.from("household_people").delete().eq("id", id).is("user_id", null).select("household_id");
+  const husstand = slettet?.[0]?.household_id;
+  if (husstand) await supabase.storage.from(BOTTE).remove([ansiktSti(husstand, id)]);
   revalidatePath("/husstand");
   redirect("/husstand");
+}
+
+/**
+ * Lagre ansiktsbildet til en person. Bildet er allerede beskåret og gjort lite på telefonen (kvadratisk JPEG).
+ * Gir en feilmelding tilbake i stedet for å sende brukeren videre, så bildet kan lastes opp fra en dialog.
+ */
+export async function lagreAnsikt(formData: FormData): Promise<{ feil?: string }> {
+  const id = String(formData.get("person") ?? "");
+  const bilde = formData.get("bilde");
+  if (!/^[0-9a-f-]{36}$/.test(id) || !(bilde instanceof Blob)) return { feil: "Fant ikke bildet." };
+  if (bilde.type !== "image/jpeg" || bilde.size > 256 * 1024) return { feil: "Bildet er for stort." };
+
+  const supabase = await createClient();
+  const { data: person } = await supabase.from("household_people").select("household_id").eq("id", id).maybeSingle();
+  if (!person) return { feil: "Fant ikke personen." };
+  const { error } = await supabase.storage
+    .from(BOTTE)
+    .upload(ansiktSti(person.household_id, id), bilde, { contentType: "image/jpeg", upsert: true, cacheControl: "3600" });
+  if (error) return { feil: "Det gikk ikke å lagre bildet. Er SQL-en for ansikter kjørt?" };
+
+  revalidatePath("/husstand", "layout");
+  revalidatePath("/moro", "layout");
+  return {};
+}
+
+export async function slettAnsikt(formData: FormData) {
+  const id = String(formData.get("person") ?? "");
+  const supabase = await createClient();
+  const { data: person } = await supabase.from("household_people").select("household_id").eq("id", id).maybeSingle();
+  if (person) await supabase.storage.from(BOTTE).remove([ansiktSti(person.household_id, id)]);
+  revalidatePath("/husstand", "layout");
+  revalidatePath("/moro", "layout");
+  redirect(`/husstand/person/${id}`);
 }
