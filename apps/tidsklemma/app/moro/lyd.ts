@@ -82,5 +82,6 @@ export const lyder = {
   klem: () => [523, 659, 784, 1046].forEach((f, i) => tone(f, f, 0.24, "triangle", 0.12, i * 0.12)),
   nam: () => (tone(340, 220, 0.09, "triangle", 0.16), tone(300, 190, 0.1, "triangle", 0.16, 0.13)),
   hurra: () => [659, 784, 988, 1318].forEach((f, i) => tone(f, f * 1.01, 0.2, "triangle", 0.11, i * 0.09)),
+  tut: () => (tone(392, 392, 0.35, "square", 0.06), tone(330, 330, 0.55, "square", 0.06, 0.4)),
   prompe,
 };

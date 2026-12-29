@@ -16,8 +16,8 @@ function finnStemme() {
 if (typeof speechSynthesis !== "undefined") speechSynthesis.addEventListener?.("voiceschanged", () => (stemme = finnStemme()));
 
 /** Si noe høyt. Det som sies fra før, avbrytes, med mindre `ko` er satt. */
-export function si(tekst: string, ko = false) {
-  if (!erLydPa() || typeof speechSynthesis === "undefined") return;
+export function si(tekst: string, ko = false): SpeechSynthesisUtterance | null {
+  if (!erLydPa() || typeof speechSynthesis === "undefined") return null;
   stemme ??= finnStemme();
   const u = new SpeechSynthesisUtterance(tekst);
   u.lang = stemme?.lang ?? "nb-NO";
@@ -26,6 +26,20 @@ export function si(tekst: string, ko = false) {
   u.pitch = 1.15;
   if (!ko) speechSynthesis.cancel();
   speechSynthesis.speak(u);
+  return u;
+}
+
+/** Si noe og vent til det er sagt. Er lyden av eller stemmen tregt ute, går det videre etter en stund likevel. */
+export function siOgVent(tekst: string): Promise<void> {
+  return new Promise((ferdig) => {
+    const u = si(tekst);
+    let gjort = false;
+    const slutt = () => {
+      if (!gjort) (gjort = true), ferdig();
+    };
+    if (u) (u.onend = slutt), (u.onerror = slutt);
+    setTimeout(slutt, u ? 1200 + tekst.length * 90 : 650);
+  });
 }
 
 export const TALLORD = ["null", "én", "to", "tre", "fire", "fem", "seks", "sju", "åtte", "ni", "ti"];

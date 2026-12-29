@@ -7,6 +7,7 @@ import "./moro.css";
 const ting = [
   { href: "/moro/klemlopet", navn: "Klem\nløpet", beskrivelse: "Dra barnet hjem", ikon: "hjerte" as const, farge: "blaa" },
   { href: "/moro/mat-dinosauren", navn: "Mat dino\u00adsauren", beskrivelse: "Tell maten", ikon: "dino" as const, farge: "gronn" },
+  { href: "/moro/bokstavdyrene", navn: "Bokstav\u00addyrene", beskrivelse: "Lær bokstavene", ikon: "bokstav" as const, farge: "brun" },
 ];
 
 export default function Moro() {
