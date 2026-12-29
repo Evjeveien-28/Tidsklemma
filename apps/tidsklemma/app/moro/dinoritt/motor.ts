@@ -35,11 +35,13 @@ export const NIVAER: Record<NivaId, { navn: string; beskrivelse: string; fart: n
   vanskelig: { navn: "Vanskelig", beskrivelse: "Fort, med vulkaner", fart: 235, lengde: 5600, avstand: [260, 400], typer: ["stein", "busk", "lava", "stokk", "vulkan"] },
 };
 
-const TYNGDE = 1500;
-const HOPP = 580;
+// Et vanlig hopp varer i rundt ett sekund og når over alle hindringene. Prompehoppet er bare ekstra moro.
+const TYNGDE = 880;
+const HOPP = 440;
 const DINO_B = 22; // halv bredde av det som kan treffe noe
 const DINO_H = 50;
-const FAMILIE = 150; // så langt etter mållinja står familien
+const FAMILIE = 170; // så langt etter mållinja står familien
+const STOPP = FAMILIE - 100; // her stopper dinosauren, foran familien
 
 type Hindring = { x: number; type: Type; b: number; h: number; knust: number };
 type Stjerne = { x: number; y: number; tatt: boolean };
@@ -308,7 +310,7 @@ export function lagRitt(
     const mot = vunnet ? 0 : 0.4 + 0.6 * Math.min(1, sidenDunk / 1.1);
     let fart = niva.fart * mot;
     // Inn mot familien bremser dinosauren og stopper rett foran dem.
-    const igjen = malX + FAMILIE - 70 - avstand;
+    const igjen = malX + STOPP + 4 - avstand;
     if (!vunnet && igjen < 120) fart *= Math.max(0.25, igjen / 120);
     avstand += fart * dt;
     fase += (fart / 18) * dt;
@@ -340,7 +342,7 @@ export function lagRitt(
         sprut(dinoX, bakke - st.y, ["#ffd64a", "#fff"], 10);
         hendelser.endret({ ...res });
       }
-      if (avstand >= malX + FAMILIE - 74) {
+      if (avstand >= malX + STOPP) {
         vunnet = true;
         ferdigTid = tid;
         lyder.klem();
@@ -390,7 +392,29 @@ export function lagRitt(
     ctx.stroke();
   };
 
-  const person = (x: number, fot: number, f: Figur, hopp: number, r = 17) => {
+  /** En person med kropp, armer og ansiktet som hode. Rytteren holder seg fast, familien vinker. */
+  const person = (x: number, fot: number, f: Figur, hopp: number, r = 17, armer: "holde" | "vinke" = "vinke", takt = 0) => {
+    const topp = fot - 30 - hopp;
+    ctx.strokeStyle = f.farge;
+    ctx.lineWidth = 6;
+    ctx.lineCap = "round";
+    const hender: [number, number, number, number][] =
+      armer === "holde"
+        ? [[x + 6, topp + 8, x + 24, topp + 22], [x - 6, topp + 8, x + 18, topp + 24]]
+        : [
+            [x - 9, topp + 7, x - 22, topp - 10 + Math.sin(tid * 8 + takt) * 6],
+            [x + 9, topp + 7, x + 22, topp - 10 - Math.sin(tid * 8 + takt) * 6],
+          ];
+    for (const [ax, ay, hx, hy] of hender) {
+      ctx.beginPath();
+      ctx.moveTo(ax, ay);
+      ctx.quadraticCurveTo((ax + hx) / 2 + (armer === "holde" ? 2 : 0), (ay + hy) / 2 + 4, hx, hy);
+      ctx.stroke();
+      ctx.fillStyle = "#f2c9a0";
+      ctx.beginPath();
+      ctx.arc(hx, hy, 3.5, 0, Math.PI * 2);
+      ctx.fill();
+    }
     ctx.fillStyle = f.farge;
     ctx.beginPath();
     ctx.roundRect(x - 11, fot - 30 - hopp, 22, 30, 9);
@@ -646,9 +670,9 @@ export function lagRitt(
       ctx.fillStyle = "#fff";
       ctx.fillText("MÅL", mx + 34, bakke - 94);
       valg.familie.forEach((f, i) => {
-        const fx = sx(malX + FAMILIE + i * 46);
+        const fx = sx(malX + FAMILIE + i * 60);
         const hopp = vunnet ? Math.abs(Math.sin(tid * 7 + i)) * 12 : Math.abs(Math.sin(tid * 3 + i)) * 4;
-        person(fx, bakke, f, hopp);
+        person(fx, bakke, f, hopp, 17, "vinke", i * 1.7);
         ctx.fillStyle = "#3a2a1a";
         ctx.font = "700 11px Nunito, system-ui, sans-serif";
         ctx.textAlign = "center";
@@ -675,7 +699,7 @@ export function lagRitt(
     const lop = y > 0 ? 0.6 : fase;
     const sete = tegnDino(ctx, valg.art, dinoX, dy - (y > 0 ? 0 : Math.abs(Math.sin(fase)) * 2), lop, vunnet);
     const vugg = y > 0 ? 0 : Math.abs(Math.sin(fase)) * 2;
-    person(sete.x, sete.y + 8, valg.rytter, vugg + (vunnet ? Math.abs(Math.sin(tid * 7)) * 8 : 0), 18);
+    person(sete.x, sete.y + 8, valg.rytter, vugg + (vunnet ? Math.abs(Math.sin(tid * 7)) * 8 : 0), 18, vunnet ? "vinke" : "holde");
     ctx.restore();
     for (const s of skyer) {
       const f = 1 - s.liv / 1.4;
@@ -714,7 +738,7 @@ export function lagRitt(
     ctx.beginPath();
     ctx.roundRect(fra, 14, til - fra, 8, 4);
     ctx.fill();
-    const andel = Math.min(1, avstand / (malX + FAMILIE - 74));
+    const andel = Math.min(1, avstand / (malX + STOPP));
     ctx.fillStyle = "#ffc83d";
     ctx.beginPath();
     ctx.roundRect(fra, 14, (til - fra) * andel, 8, 4);

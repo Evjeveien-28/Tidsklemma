@@ -160,7 +160,7 @@ function Rittet({
           ferdig: (r) => {
             musikk.stopp();
             setResultat(r);
-            si(`Hurra! ${rytter.navn} og ${ARTER[art].navn} er fram!`);
+            si(`Hurra! ${rytter.navn} og ${ARTER[art].navn} er i mål!`);
           },
         },
       );
@@ -205,7 +205,7 @@ function Rittet({
       </div>
       {resultat && (
         <div className="dr-feiring" role="status">
-          <b>Fram!</b>
+          <b>Mål!</b>
           <div className="dr-feiring-ansikter">
             <span className="dr-rytter">
               <AnsiktBilde navn={rytter.navn} farge={rytter.farge} url={rytter.bilde} storrelse={86} />
