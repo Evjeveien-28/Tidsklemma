@@ -30,8 +30,8 @@ export function lagSpill(
   let siste = performance.now();
   let ramme = 0;
   const partikler: Partikkel[] = [];
-  // Dinosaurene promper av og til: en grønn sky bak dem og en liten lyd. Første gang etter 3 til 9 sekunder.
-  const nestePrompe = bane.bevegelige.map(() => 3 + Math.random() * 6);
+  // Dinosaurene promper av og til: en grønn sky bak dem og en liten lyd. Første gang etter 2 til 5 sekunder.
+  const nestePrompe = bane.bevegelige.map(() => 2 + Math.random() * 3);
   const skyer: { x: number; y: number; liv: number; retning: number }[] = [];
   const naa = () => bane.bevegelige.map((b) => ({ ...plass(b, tid), b, vx: plass(b, tid + 0.03).x - plass(b, tid).x }));
 
@@ -187,7 +187,7 @@ export function lagSpill(
     }
     naa().forEach((m, i) => {
       if (tid < nestePrompe[i]!) return;
-      nestePrompe[i] = tid + 7 + Math.random() * 9;
+      nestePrompe[i] = tid + 5 + Math.random() * 6;
       const retning = m.vx < 0 ? 1 : -1;
       skyer.push({ x: m.x + retning * m.b.r * 0.9, y: m.y + m.b.r * 0.3, liv: 1.5, retning });
       if (!s.vunnet) lyder.prompe(0.3);
