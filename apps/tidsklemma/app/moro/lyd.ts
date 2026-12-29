@@ -6,6 +6,7 @@ let pa = true;
 export function settLyd(paa: boolean) {
   pa = paa;
   if (!paa && typeof speechSynthesis !== "undefined") speechSynthesis.cancel();
+  if (!paa) musikk.stopp();
 }
 
 export const erLydPa = () => pa;
@@ -83,5 +84,113 @@ export const lyder = {
   nam: () => (tone(340, 220, 0.09, "triangle", 0.16), tone(300, 190, 0.1, "triangle", 0.16, 0.13)),
   hurra: () => [659, 784, 988, 1318].forEach((f, i) => tone(f, f * 1.01, 0.2, "triangle", 0.11, i * 0.09)),
   tut: () => (tone(392, 392, 0.35, "square", 0.06), tone(330, 330, 0.55, "square", 0.06, 0.4)),
+  /** «Boing»: en tone som glir oppover, til hopp. */
+  hopp: () => (tone(260, 620, 0.16, "square", 0.06), tone(390, 930, 0.14, "sine", 0.1)),
   prompe,
+};
+
+/*
+ * Eventyrmusikk, laget mens den spilles: melodi, bass og trommer over d-moll, B, F, C, i 132 slag i minuttet.
+ * Åtte takter med åttendedeler som går i ring. Tonene legges i kø litt fram i tid, så den ikke hakker.
+ */
+const MELODI = [
+  [74, 0, 69, 74, 77, 0, 76, 74], [70, 0, 74, 77, 82, 0, 81, 77], [77, 0, 72, 77, 81, 0, 79, 77], [76, 0, 72, 76, 79, 77, 76, 72],
+  [74, 0, 69, 74, 77, 0, 81, 0], [82, 0, 81, 77, 74, 0, 77, 0], [81, 0, 79, 77, 76, 0, 77, 79], [76, 0, 0, 0, 73, 0, 76, 0],
+];
+const BASS = [50, 46, 53, 48, 50, 46, 53, 45];
+const hz = (n: number) => 440 * 2 ** ((n - 69) / 12);
+let musikkTimer: ReturnType<typeof setInterval> | null = null;
+let musikkUt: GainNode | null = null;
+let stoy: AudioBuffer | null = null;
+
+function spillNote(c: AudioContext, ut: AudioNode, f: number, t: number, varighet: number, type: OscillatorType, styrke: number, filter?: number) {
+  const o = c.createOscillator();
+  const g = c.createGain();
+  o.type = type;
+  o.frequency.value = f;
+  g.gain.setValueAtTime(0.0001, t);
+  g.gain.exponentialRampToValueAtTime(styrke, t + 0.01);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + varighet);
+  let inn: AudioNode = g;
+  if (filter) {
+    const lp = c.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = filter;
+    g.connect(lp);
+    inn = lp;
+  }
+  o.connect(g);
+  inn.connect(ut);
+  o.start(t);
+  o.stop(t + varighet + 0.02);
+}
+
+function tromme(c: AudioContext, ut: AudioNode, t: number, slag: "kick" | "skarp" | "hatt") {
+  if (slag === "kick") {
+    const o = c.createOscillator();
+    const g = c.createGain();
+    o.frequency.setValueAtTime(140, t);
+    o.frequency.exponentialRampToValueAtTime(45, t + 0.12);
+    g.gain.setValueAtTime(0.9, t);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    o.connect(g).connect(ut);
+    o.start(t);
+    o.stop(t + 0.18);
+    return;
+  }
+  if (!stoy) {
+    stoy = c.createBuffer(1, c.sampleRate * 0.3, c.sampleRate);
+    const d = stoy.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+  }
+  const k = c.createBufferSource();
+  k.buffer = stoy;
+  const f = c.createBiquadFilter();
+  f.type = slag === "hatt" ? "highpass" : "bandpass";
+  f.frequency.value = slag === "hatt" ? 7000 : 1800;
+  const g = c.createGain();
+  const lengde = slag === "hatt" ? 0.04 : 0.14;
+  g.gain.setValueAtTime(slag === "hatt" ? 0.18 : 0.5, t);
+  g.gain.exponentialRampToValueAtTime(0.0001, t + lengde);
+  k.connect(f).connect(g).connect(ut);
+  k.start(t);
+  k.stop(t + lengde + 0.02);
+}
+
+export const musikk = {
+  start() {
+    const c = klar();
+    if (!c || musikkTimer) return;
+    musikkUt = c.createGain();
+    musikkUt.gain.value = 0.09;
+    musikkUt.connect(c.destination);
+    const ut = musikkUt;
+    const steg = 60 / 132 / 2;
+    let neste = c.currentTime + 0.1;
+    let i = 0;
+    musikkTimer = setInterval(() => {
+      while (neste < c.currentTime + 0.15) {
+        const takt = Math.floor(i / 8) % 8, slag = i % 8;
+        const m = MELODI[takt]![slag]!;
+        if (m) spillNote(c, ut, hz(m), neste, steg * 1.6, "square", 0.32, 2400);
+        const b = BASS[takt]!;
+        if (slag !== 1 && slag !== 5) spillNote(c, ut, hz(slag === 3 || slag === 7 ? b + 12 : b), neste, steg * 0.9, "triangle", 0.9);
+        if (slag === 0 || slag === 4) tromme(c, ut, neste, "kick");
+        if (slag === 2 || slag === 6) tromme(c, ut, neste, "skarp");
+        tromme(c, ut, neste, "hatt");
+        neste += steg;
+        i++;
+      }
+    }, 30);
+  },
+  stopp() {
+    if (musikkTimer) clearInterval(musikkTimer);
+    musikkTimer = null;
+    if (musikkUt && ctx) {
+      musikkUt.gain.setTargetAtTime(0, ctx.currentTime, 0.05);
+      const ut = musikkUt;
+      setTimeout(() => ut.disconnect(), 400);
+    }
+    musikkUt = null;
+  },
 };

@@ -10,7 +10,10 @@ let stemme: SpeechSynthesisVoice | null = null;
 function finnStemme() {
   if (typeof speechSynthesis === "undefined") return null;
   const alle = speechSynthesis.getVoices();
-  return alle.find((v) => /^(nb|no|nn)\b/i.test(v.lang)) ?? alle.find((v) => /^(da|sv)\b/i.test(v.lang)) ?? null;
+  // De bedre stemmene heter noe med «Premium», «Enhanced», «Forbedret», «Natural» eller «Neural». De velges først.
+  const god = (v: SpeechSynthesisVoice) => (/premium|enhanced|forbedret|natural|neural/i.test(v.name) ? 0 : 1);
+  const beste = (re: RegExp) => alle.filter((v) => re.test(v.lang)).sort((a, b) => god(a) - god(b))[0];
+  return beste(/^(nb|no|nn)\b/i) ?? beste(/^(da|sv)\b/i) ?? null;
 }
 
 if (typeof speechSynthesis !== "undefined") speechSynthesis.addEventListener?.("voiceschanged", () => (stemme = finnStemme()));
