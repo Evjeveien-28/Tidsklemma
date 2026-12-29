@@ -81,9 +81,23 @@ export function lagSpill(
     const l = Math.hypot(dx, dy) || 1;
     for (let k = 0; k < 20 && Math.hypot(s.barn.x - m.x, s.barn.y - m.y) < R + m.b.r + 2; k++) {
       const p = { x: s.barn.x + (dx / l) * 2, y: s.barn.y + (dy / l) * 2 };
-      if (p.x < R || p.y < R || p.x > W - R || p.y > H - R) break;
+      if (p.x < R || p.y < R || p.x > W - R || p.y > H - R || trefferFast(bane, p)) break;
       s.barn = p;
     }
+  };
+
+  /** Nærmeste sted ved p der barnet ikke står inni noe fast. Brukes hvis det likevel har havnet inni noe. */
+  const fri = (p: Punkt): Punkt => {
+    for (let d = 2; d < 400; d += 2) {
+      const n = Math.max(8, Math.round(d / 2));
+      for (let i = 0; i < n; i++) {
+        const v = (i / n) * Math.PI * 2;
+        const q = { x: p.x + Math.cos(v) * d, y: p.y + Math.sin(v) * d };
+        if (q.x < R || q.y < R || q.x > W - R || q.y > H - R) continue;
+        if (!trefferFast(bane, q)) return q;
+      }
+    }
+    return { ...bane.start };
   };
 
   /** Barnet står der en geysir spruter eller brua heises: flytt det ut, til nærmeste trygge sted. */
@@ -137,11 +151,13 @@ export function lagSpill(
     const dy = finger.y + grepp.y - s.barn.y;
     const l = Math.hypot(dx, dy) || 1;
     let rest = Math.min(l, 900 * dt);
+    // Står barnet allerede borti noe som beveger seg, må det kunne dras løs igjen.
+    const fastIBevegelig = trefferBevegelig(bane, s.barn, tid);
     while (rest > 0) {
       const steg = Math.min(3, rest);
       rest -= steg;
       const p = { x: s.barn.x + (dx / l) * steg, y: s.barn.y + (dy / l) * steg };
-      if (treffer(p)) return dunk(dx, dy);
+      if (fastIBevegelig ? trefferFast(bane, p) : treffer(p)) return dunk(dx, dy);
       s.barn = p;
     }
   };
@@ -165,6 +181,11 @@ export function lagSpill(
           dunk(sx - s.barn.x, sy - s.barn.y);
         }
         dyttUt(t);
+      }
+      // Sikkerhetsnett: har barnet likevel havnet inni noe fast, flyttes det ut til nærmeste ledige sted.
+      if (trefferFast(bane, s.barn)) {
+        s.barn = fri(s.barn);
+        tar = false;
       }
       bane.stjerner.forEach((st, i) => {
         if (s.stjerner[i] || Math.hypot(s.barn.x - st.x, s.barn.y - st.y) > R + 12) return;
