@@ -14,7 +14,7 @@ export type Rektangel = {
   tegning: "lava" | "elv" | "steinvegg" | "stokk";
 };
 export type Rund = { x: number; y: number; r: number; tegning: "stein" | "bregne" | "reir" | "vulkan" | "palme" };
-export type Figur = "trex" | "triceratops" | "babydino" | "ptero";
+export type Figur = "trex" | "triceratops" | "babydino" | "ptero" | "langhals";
 /**
  * Noe som beveger seg: fram og tilbake mellom to punkter, rundt i en sirkel, eller rundt og rundt en rute.
  * `fase` flytter startpunktet: for linje og rute er det en andel av veien (0 til 1), for sirkel en vinkel.
@@ -26,6 +26,21 @@ export type Bevegelig = { r: number; tegning: Figur; fase?: number } & (
   | { type: "rute"; punkter: Punkt[]; fart: number }
 );
 export type Teppe = { x: number; y: number; b: number; h: number; farge: string };
+/**
+ * En bru over vannet. Den er bare tegning: rektangelet skal dekke åpningen mellom to elver, og man går over den
+ * på langs (`loddrett` er opp og ned).
+ */
+export type Bru = { x: number; y: number; b: number; h: number; retning: "loddrett" | "vannrett" };
+/**
+ * Noe som er i veien bare av og til: en geysir som spruter, eller en vindebru som er heist opp. Hver `periode`
+ * (sekunder) er den i veien den første andelen `aktiv` (0 til 1). `fase` (0 til 1) forskyver når det skjer.
+ * Begge varsler før de blir farlige: geysiren bobler, og vindebrua blinker og begynner å heise seg.
+ * Vindebrua dekker åpningen mellom to elver, som en bru.
+ */
+export type Tidsstyrt = { periode: number; aktiv: number; fase?: number } & (
+  | { tegning: "geysir"; x: number; y: number; r: number }
+  | { tegning: "vindebru"; x: number; y: number; b: number; h: number; retning: "loddrett" | "vannrett" }
+);
 
 export type Bane = {
   id: string;
@@ -40,6 +55,8 @@ export type Bane = {
   rektangler: Rektangel[];
   runde: Rund[];
   bevegelige: Bevegelig[];
+  broer?: Bru[];
+  tidsstyrte?: Tidsstyrt[];
 };
 
 export const BREDDE = 360;
@@ -217,12 +234,143 @@ const dinodalen: Bane[] = [
   },
 ];
 
+const elvelandet: Bane[] = [
+  {
+    id: "brua",
+    niva: 1,
+    navn: "Brua",
+    beskrivelse: "To broer over elva. Velg den du vil",
+    start: { x: 60, y: 505 },
+    mal: { x: 300, y: 64 },
+    stjerner: [{ x: 190, y: 430 }, { x: 110, y: 280 }, { x: 60, y: 120 }],
+    tepper: [{ x: 15, y: 450, b: 120, h: 95, farge: SAND }],
+    rektangler: [
+      { x: 0, y: 250, b: 70, h: 60, tegning: "elv" },
+      { x: 150, y: 250, b: 80, h: 60, tegning: "elv" },
+      { x: 310, y: 250, b: 50, h: 60, tegning: "elv" },
+    ],
+    runde: [{ x: 280, y: 400, r: 28, tegning: "stein" }, { x: 190, y: 150, r: 28, tegning: "bregne" }, { x: 320, y: 180, r: 22, tegning: "palme" }],
+    bevegelige: [],
+    broer: [
+      { x: 70, y: 250, b: 80, h: 60, retning: "loddrett" },
+      { x: 230, y: 250, b: 80, h: 60, retning: "loddrett" },
+    ],
+  },
+  {
+    id: "bekken",
+    niva: 1,
+    navn: "Bekken",
+    beskrivelse: "Over to bekker, og forbi en dinounge",
+    start: { x: 60, y: 510 },
+    mal: { x: 300, y: 70 },
+    stjerner: [{ x: 290, y: 420 }, { x: 180, y: 300 }, { x: 55, y: 200 }],
+    tepper: [{ x: 15, y: 460, b: 110, h: 90, farge: SAND }],
+    rektangler: [
+      { x: 0, y: 400, b: 250, h: 40, tegning: "elv" },
+      { x: 330, y: 400, b: 30, h: 40, tegning: "elv" },
+      { x: 110, y: 180, b: 250, h: 40, tegning: "elv" },
+    ],
+    runde: [{ x: 335, y: 290, r: 20, tegning: "bregne" }, { x: 220, y: 100, r: 26, tegning: "stein" }],
+    bevegelige: [{ type: "linje", fra: { x: 40, y: 305 }, til: { x: 320, y: 305 }, fart: 35, r: 16, tegning: "babydino" }],
+    broer: [
+      { x: 250, y: 400, b: 80, h: 40, retning: "loddrett" },
+      { x: 0, y: 180, b: 110, h: 40, retning: "loddrett" },
+    ],
+  },
+  {
+    id: "geysirene",
+    niva: 2,
+    navn: "Geysirene",
+    beskrivelse: "Gå der det ikke bobler. Snart spruter det!",
+    start: { x: 180, y: 515 },
+    mal: { x: 180, y: 60 },
+    stjerner: [{ x: 60, y: 315 }, { x: 300, y: 315 }, { x: 180, y: 145 }],
+    tepper: [{ x: 0, y: 360, b: 360, h: 80, farge: "#c9b48a" }, { x: 0, y: 190, b: 360, h: 80, farge: "#c9b48a" }],
+    rektangler: [],
+    runde: [{ x: 60, y: 120, r: 24, tegning: "stein" }, { x: 300, y: 120, r: 24, tegning: "bregne" }],
+    bevegelige: [],
+    tidsstyrte: [
+      { tegning: "geysir", x: 60, y: 400, r: 38, periode: 3, aktiv: 0.55, fase: 0 },
+      { tegning: "geysir", x: 180, y: 400, r: 38, periode: 3, aktiv: 0.55, fase: 0.33 },
+      { tegning: "geysir", x: 300, y: 400, r: 38, periode: 3, aktiv: 0.55, fase: 0.66 },
+      { tegning: "geysir", x: 60, y: 230, r: 38, periode: 3, aktiv: 0.55, fase: 0.5 },
+      { tegning: "geysir", x: 180, y: 230, r: 38, periode: 3, aktiv: 0.55, fase: 0.83 },
+      { tegning: "geysir", x: 300, y: 230, r: 38, periode: 3, aktiv: 0.55, fase: 0.16 },
+    ],
+  },
+  {
+    id: "vindebrua",
+    niva: 2,
+    navn: "Vindebrua",
+    beskrivelse: "Brua heises opp og ned. Gå over når den er nede",
+    start: { x: 60, y: 510 },
+    mal: { x: 300, y: 64 },
+    stjerner: [{ x: 300, y: 445 }, { x: 180, y: 295 }, { x: 55, y: 150 }],
+    tepper: [{ x: 15, y: 475, b: 100, h: 75, farge: SAND }],
+    rektangler: [
+      { x: 0, y: 260, b: 140, h: 70, tegning: "elv" },
+      { x: 220, y: 260, b: 140, h: 70, tegning: "elv" },
+      { x: 0, y: 430, b: 260, h: 30, tegning: "elv" },
+      { x: 340, y: 430, b: 20, h: 30, tegning: "elv" },
+    ],
+    runde: [{ x: 80, y: 375, r: 20, tegning: "stein" }, { x: 200, y: 110, r: 24, tegning: "palme" }],
+    bevegelige: [{ type: "linje", fra: { x: 40, y: 200 }, til: { x: 320, y: 200 }, fart: 45, r: 18, tegning: "babydino" }],
+    broer: [{ x: 260, y: 430, b: 80, h: 30, retning: "loddrett" }],
+    tidsstyrte: [{ tegning: "vindebru", x: 140, y: 260, b: 80, h: 70, retning: "loddrett", periode: 6, aktiv: 0.4, fase: 0.7 }],
+  },
+  {
+    id: "sumpen",
+    niva: 3,
+    navn: "Sumpen",
+    beskrivelse: "Dammer, geysirer og en triceratops som patruljerer",
+    start: { x: 60, y: 515 },
+    mal: { x: 180, y: 60 },
+    stjerner: [{ x: 180, y: 405 }, { x: 180, y: 300 }, { x: 315, y: 140 }],
+    tepper: [{ x: 90, y: 270, b: 180, h: 70, farge: MOSE }],
+    rektangler: [
+      { x: 0, y: 380, b: 140, h: 50, tegning: "elv" },
+      { x: 220, y: 380, b: 140, h: 50, tegning: "elv" },
+      { x: 90, y: 200, b: 180, h: 50, tegning: "elv" },
+    ],
+    runde: [{ x: 300, y: 500, r: 24, tegning: "reir" }, { x: 60, y: 130, r: 24, tegning: "stein" }],
+    bevegelige: [{ type: "linje", fra: { x: 40, y: 310 }, til: { x: 320, y: 310 }, fart: 55, r: 24, tegning: "triceratops" }],
+    broer: [{ x: 140, y: 380, b: 80, h: 50, retning: "loddrett" }],
+    tidsstyrte: [
+      { tegning: "geysir", x: 45, y: 225, r: 30, periode: 3.5, aktiv: 0.5, fase: 0 },
+      { tegning: "geysir", x: 315, y: 225, r: 30, periode: 3.5, aktiv: 0.5, fase: 0.5 },
+    ],
+  },
+  {
+    id: "langhalsen",
+    niva: 3,
+    navn: "Langhalsen",
+    beskrivelse: "En langhals går rundt sjøen, og vindebrua går opp og ned",
+    start: { x: 180, y: 515 },
+    mal: { x: 180, y: 55 },
+    stjerner: [{ x: 325, y: 290 }, { x: 35, y: 290 }, { x: 180, y: 190 }],
+    tepper: [{ x: 120, y: 470, b: 120, h: 80, farge: SAND }],
+    rektangler: [
+      { x: 120, y: 225, b: 120, h: 135, tegning: "elv" },
+      { x: 0, y: 110, b: 140, h: 40, tegning: "elv" },
+      { x: 220, y: 110, b: 140, h: 40, tegning: "elv" },
+    ],
+    runde: [{ x: 320, y: 500, r: 24, tegning: "bregne" }, { x: 40, y: 500, r: 24, tegning: "stein" }],
+    bevegelige: [
+      { type: "rute", punkter: [{ x: 70, y: 170 }, { x: 290, y: 170 }, { x: 290, y: 410 }, { x: 70, y: 410 }], fart: 60, r: 34, tegning: "langhals" },
+    ],
+    tidsstyrte: [{ tegning: "vindebru", x: 140, y: 110, b: 80, h: 40, retning: "loddrett", periode: 5, aktiv: 0.45 }],
+  },
+];
+
 export type Verden = { id: string; navn: string; baner: Bane[] };
 
 /**
  * Banene i verdener, fra lett til vanskelig. Hver verden låses opp bane for bane, og alle verdener er åpne fra
  * start. Foreløpig er det bare Dinodalen.
  */
-export const verdener: Verden[] = [{ id: "dino", navn: "Dinodalen", baner: dinodalen }];
+export const verdener: Verden[] = [
+  { id: "dino", navn: "Dinodalen", baner: dinodalen },
+  { id: "elv", navn: "Elvelandet", baner: elvelandet },
+];
 
 export const baner: Bane[] = verdener.flatMap((v) => v.baner);
