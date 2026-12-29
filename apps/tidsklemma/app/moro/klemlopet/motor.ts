@@ -3,8 +3,8 @@
  * så det ikke kan hoppe gjennom en hindring når man drar fort. Treffer det noe, sier det «Oi!», dyttes litt tilbake
  * og slippes. Man kan ikke tape.
  */
-import { BREDDE as W, HOYDE as H, R_BARN as R, R_FORELDER as RF, type Bane, type Bevegelig, type Punkt } from "./baner";
-import { plass, trefferBevegelig, trefferFast } from "./fysikk";
+import { BREDDE as W, HOYDE as H, R_BARN as R, R_FORELDER as RF, type Bane, type Bevegelig, type Bru, type Punkt, type Tidsstyrt } from "./baner";
+import { erAktiv, fasen, overlapper, plass, tilAktiv, trefferBevegelig, trefferFast } from "./fysikk";
 import { lyder } from "./lyd";
 
 export type Ansikt = { navn: string; farge: string; bilde: HTMLImageElement | null };
@@ -83,6 +83,29 @@ export function lagSpill(
     }
   };
 
+  /** Barnet står der en geysir spruter eller brua heises: flytt det ut, til nærmeste trygge sted. */
+  const dyttUt = (t: Tidsstyrt) => {
+    if (t.tegning === "geysir") {
+      let dx = s.barn.x - t.x, dy = s.barn.y - t.y;
+      const l = Math.hypot(dx, dy);
+      if (l < 0.5) (dx = 0), (dy = 1);
+      const lx = dx / (l || 1), ly = dy / (l || 1);
+      for (let k = 0; k < 40 && overlapper(t, s.barn); k++) {
+        const p = { x: s.barn.x + lx * 2, y: s.barn.y + ly * 2 };
+        if (trefferFast(bane, p)) break;
+        s.barn = p;
+      }
+      return;
+    }
+    const kandidater =
+      t.retning === "loddrett"
+        ? [{ x: s.barn.x, y: t.y - R - 2 }, { x: s.barn.x, y: t.y + t.h + R + 2 }]
+        : [{ x: t.x - R - 2, y: s.barn.y }, { x: t.x + t.b + R + 2, y: s.barn.y }];
+    const trygge = kandidater.filter((p) => !trefferFast(bane, p));
+    trygge.sort((a, b) => Math.hypot(a.x - s.barn.x, a.y - s.barn.y) - Math.hypot(b.x - s.barn.x, b.y - s.barn.y));
+    if (trygge[0]) s.barn = trygge[0];
+  };
+
   const ned = (e: PointerEvent) => {
     if (s.vunnet) return;
     const p = punkt(e);
@@ -131,6 +154,14 @@ export function lagSpill(
         if (Math.hypot(s.barn.x - m.x, s.barn.y - m.y) >= R + m.b.r) continue;
         if (vugg <= 0) dunk(m.x - s.barn.x, m.y - s.barn.y);
         dyttFra(m);
+      }
+      for (const t of bane.tidsstyrte ?? []) {
+        if (!erAktiv(t, tid) || !overlapper(t, s.barn)) continue;
+        if (vugg <= 0) {
+          const sx = t.tegning === "geysir" ? t.x : t.x + t.b / 2, sy = t.tegning === "geysir" ? t.y : t.y + t.h / 2;
+          dunk(sx - s.barn.x, sy - s.barn.y);
+        }
+        dyttUt(t);
       }
       bane.stjerner.forEach((st, i) => {
         if (s.stjerner[i] || Math.hypot(s.barn.x - st.x, s.barn.y - st.y) > R + 12) return;
@@ -304,6 +335,117 @@ export function lagSpill(
     ctx.stroke();
   };
 
+  /** Brudekket: planker på tvers av gåretningen og rekkverk langs sidene. `hev` (0 til 1) heiser det opp. */
+  const tegnBru = (b: Pick<Bru, "x" | "y" | "b" | "h" | "retning">, hev: number) => {
+    ctx.save();
+    // Tegn alltid som om man går opp og ned, og roter for vannrett.
+    if (b.retning === "vannrett") {
+      ctx.translate(b.x + b.b / 2, b.y + b.h / 2);
+      ctx.rotate(Math.PI / 2);
+      ctx.translate(-(b.y + b.h / 2), -(b.x + b.b / 2));
+    }
+    const [x, y, bb, hh] = b.retning === "vannrett" ? [b.y, b.x, b.h, b.b] : [b.x, b.y, b.b, b.h];
+    const lengde = (hh + 16) * (1 - 0.72 * hev);
+    const y0 = y - 8;
+    if (hev > 0) {
+      ctx.fillStyle = "rgba(30, 60, 90, 0.3)";
+      rrect(x + 4, y0 + 10 * hev, bb, lengde + 10 * hev, 6);
+      ctx.fill();
+    }
+    ctx.fillStyle = hev > 0.5 ? "#8b5a2b" : "#b07a45";
+    rrect(x, y0, bb, lengde, 6);
+    ctx.fill();
+    ctx.strokeStyle = "#7a4a22";
+    ctx.lineWidth = 2;
+    for (let py = y0 + 9; py < y0 + lengde - 3; py += 9) {
+      ctx.beginPath();
+      ctx.moveTo(x + 7, py);
+      ctx.lineTo(x + bb - 7, py);
+      ctx.stroke();
+    }
+    ctx.fillStyle = "#6e4420";
+    ctx.fillRect(x, y0, 6, lengde);
+    ctx.fillRect(x + bb - 6, y0, 6, lengde);
+    for (const px of [x + 3, x + bb - 3]) for (const py of [y0 + 3, y0 + lengde - 3]) (sirkel(px, py, 4.5), ctx.fill());
+    ctx.restore();
+  };
+
+  /** Vindebrua: vann under, og brua som heises opp (i veien) og senkes (fri). Den blinker rødt før den heises. */
+  const tegnVindebru = (t: Extract<Tidsstyrt, { tegning: "vindebru" }>) => {
+    tegnFlate({ x: t.x, y: t.y, b: t.b, h: t.h, tegning: "elv" });
+    const til = tilAktiv(t, tid);
+    const aktiv = erAktiv(t, tid);
+    const sidenAktiv = aktiv ? 0 : (1 - t.aktiv) * t.periode - til;
+    // Heises i det siste halve sekundet før den blir i veien, og senkes i det første halve sekundet etterpå.
+    const hev = aktiv ? 1 : til < 0.5 ? 1 - til / 0.5 : sidenAktiv < 0.5 ? 1 - sidenAktiv / 0.5 : 0;
+    tegnBru(t, hev);
+    if (!aktiv && til < 1.4 && Math.sin(tid * 18) > 0) {
+      ctx.fillStyle = "#ff3b30";
+      for (const [px, py] of t.retning === "loddrett" ? [[t.x - 6, t.y - 10], [t.x + t.b + 6, t.y - 10], [t.x - 6, t.y + t.h + 10], [t.x + t.b + 6, t.y + t.h + 10]] : [[t.x - 10, t.y - 6], [t.x - 10, t.y + t.h + 6], [t.x + t.b + 10, t.y - 6], [t.x + t.b + 10, t.y + t.h + 6]]) {
+        sirkel(px!, py!, 5);
+        ctx.fill();
+      }
+    }
+  };
+
+  /**
+   * Geysiren: et hull med steiner rundt som bobler mer og mer, og en stiplet ring som viser hvor langt den spruter.
+   * Når den spruter, tegnes vannsøylen over alt annet (`over`).
+   */
+  const tegnGeysir = (t: Extract<Tidsstyrt, { tegning: "geysir" }>, over: boolean) => {
+    const til = tilAktiv(t, tid);
+    const aktiv = erAktiv(t, tid);
+    if (!over) {
+      ctx.fillStyle = "#d6c49a";
+      sirkel(t.x, t.y, t.r * 0.7);
+      ctx.fill();
+      ctx.fillStyle = "#9a9a94";
+      for (let i = 0; i < 9; i++) {
+        const v = (i / 9) * Math.PI * 2;
+        sirkel(t.x + Math.cos(v) * t.r * 0.6, t.y + Math.sin(v) * t.r * 0.6, t.r * 0.13);
+        ctx.fill();
+      }
+      ctx.fillStyle = "#3f6f86";
+      sirkel(t.x, t.y, t.r * 0.42);
+      ctx.fill();
+      const snart = aktiv ? 1 : Math.max(0, 1 - til / 1.2);
+      ctx.fillStyle = "rgba(220, 245, 255, 0.85)";
+      for (let i = 0; i < 3 + Math.round(snart * 6); i++) {
+        const f = (tid * (1.2 + snart * 2) + i * 0.37) % 1;
+        sirkel(t.x + Math.sin(i * 2.3 + tid) * t.r * 0.25, t.y + Math.cos(i * 1.7) * t.r * 0.2 - f * 6, 2 + f * (2 + snart * 3));
+        ctx.fill();
+      }
+      if (!aktiv && til < 1.2) {
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 + 0.4 * Math.sin(tid * 14)})`;
+        ctx.lineWidth = 3;
+        ctx.setLineDash([7, 6]);
+        sirkel(t.x, t.y, t.r);
+        ctx.stroke();
+        ctx.setLineDash([]);
+      }
+      return;
+    }
+    if (!aktiv) return;
+    // Søylen vokser det første kvarte sekundet.
+    const inn = Math.min(1, (fasen(t, tid) * t.periode) / 0.25);
+    ctx.save();
+    ctx.globalAlpha = 0.92;
+    ctx.fillStyle = "#bfe6ff";
+    sirkel(t.x, t.y, t.r * (0.6 + 0.4 * inn) * (1 + Math.sin(tid * 20) * 0.03));
+    ctx.fill();
+    ctx.fillStyle = "#ffffff";
+    sirkel(t.x, t.y - 3, t.r * 0.55 * inn);
+    ctx.fill();
+    ctx.fillStyle = "#e8f7ff";
+    for (let i = 0; i < 10; i++) {
+      const v = (i / 10) * Math.PI * 2 + tid * 2;
+      const f = (tid * 2.5 + i * 0.29) % 1;
+      sirkel(t.x + Math.cos(v) * t.r * (0.7 + f * 0.5), t.y + Math.sin(v) * t.r * (0.7 + f * 0.5) - f * 8, 3.5 * (1 - f) + 1);
+      ctx.fill();
+    }
+    ctx.restore();
+  };
+
   const tegnRund = (c: Bane["runde"][number]) => {
     skygge(() => sirkel(c.x, c.y, c.r));
     if (c.tegning === "stein") {
@@ -475,6 +617,41 @@ export function lagSpill(
     ctx.restore();
   };
 
+  /** Langhalsen: stor, rolig og blå, med lang hals. Tegnet for størrelse 30. */
+  const langhals = (r: number) => {
+    const steg = Math.sin(tid * 5);
+    ctx.save();
+    ctx.scale(r / 30, r / 30);
+    ctx.fillStyle = "#5fa3bb";
+    ctx.beginPath();
+    ctx.moveTo(-18, -2);
+    ctx.quadraticCurveTo(-40, 0, -48, 12);
+    ctx.quadraticCurveTo(-34, 8, -16, 10);
+    ctx.fill();
+    for (const [lx, sving] of [[-16, steg], [-6, -steg], [8, steg], [17, -steg]] as const) rrect(lx - 4.5 + sving * 2, 6, 9, 18, 4), ctx.fill();
+    ctx.fillStyle = "#6fb3c9";
+    ctx.beginPath();
+    ctx.ellipse(0, 2, 25, 15, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = "#6fb3c9";
+    ctx.lineWidth = 10;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(14, -4);
+    ctx.quadraticCurveTo(26, -18, 24 + Math.sin(tid * 1.5) * 2, -40);
+    ctx.stroke();
+    ctx.lineCap = "butt";
+    ctx.beginPath();
+    ctx.ellipse(29 + Math.sin(tid * 1.5) * 2, -42, 10, 6.5, 0.15, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#9ad0e0";
+    for (const [px, py, pr] of [[-8, -4, 4], [2, -8, 3], [9, 0, 3.5], [-14, 4, 3]] as const) sirkel(px, py, pr), ctx.fill();
+    ctx.fillStyle = "#221c45";
+    sirkel(31 + Math.sin(tid * 1.5) * 2, -44, 1.9);
+    ctx.fill();
+    ctx.restore();
+  };
+
   const ptero = (r: number) => {
     const slag = 0.35 + 0.65 * Math.abs(Math.sin(tid * 8));
     ctx.save();
@@ -519,7 +696,8 @@ export function lagSpill(
     ctx.save();
     ctx.translate(x, y + (b.tegning === "ptero" ? Math.sin(tid * 4) * 3 : 4));
     if (m.vx < 0) ctx.scale(-1, 1);
-    if (b.tegning === "trex") dino(b.r, "#4caf50", "#c7e8a0", true);
+    if (b.tegning === "langhals") langhals(b.r);
+    else if (b.tegning === "trex") dino(b.r, "#4caf50", "#c7e8a0", true);
     else if (b.tegning === "babydino") dino(b.r, "#f2b84b", "#fde7b0", false);
     else if (b.tegning === "triceratops") triceratops(b.r);
     else ptero(b.r * 1.3);
@@ -557,9 +735,14 @@ export function lagSpill(
     ctx.fillStyle = "rgba(255, 214, 74, 0.35)";
     rrect(bane.start.x - 40, bane.start.y - 38, 80, 76, 18);
     ctx.fill();
-    bane.rektangler.forEach(tegnRektangel);
+    for (const v of bane.rektangler) if (v.tegning === "lava" || v.tegning === "elv") tegnFlate(v);
+    (bane.broer ?? []).forEach((b) => tegnBru(b, 0));
+    for (const t of bane.tidsstyrte ?? []) if (t.tegning === "vindebru") tegnVindebru(t);
+    for (const t of bane.tidsstyrte ?? []) if (t.tegning === "geysir") tegnGeysir(t, false);
+    for (const v of bane.rektangler) if (v.tegning !== "lava" && v.tegning !== "elv") tegnRektangel(v);
     bane.runde.forEach(tegnRund);
     naa().forEach(tegnBevegelig);
+    for (const t of bane.tidsstyrte ?? []) if (t.tegning === "geysir") tegnGeysir(t, true);
     bane.stjerner.forEach((st, i) => {
       if (s.stjerner[i]) return;
       ctx.fillStyle = "#ffc400";

@@ -2,7 +2,7 @@
  * Kollisjonene i Klemløpet, uten noe tegning. Brukes både av spillmotoren og av løseren som sjekker at hver bane
  * kan klares (`scripts/klemlopet-loser.mts`), så de to alltid er enige om hva som er i veien.
  */
-import { BREDDE as W, HOYDE as H, R_BARN as R, type Bane, type Bevegelig, type Punkt } from "./baner";
+import { BREDDE as W, HOYDE as H, R_BARN as R, type Bane, type Bevegelig, type Punkt, type Tidsstyrt } from "./baner";
 
 /** Hvor noe som beveger seg er ved et tidspunkt: fram og tilbake langs en linje, rundt i en sirkel eller rundt en rute. */
 export function plass(b: Bevegelig, tid: number): Punkt {
@@ -43,11 +43,30 @@ export function trefferFast(bane: Bane, p: Punkt, ekstra = 0) {
   return false;
 }
 
-/** Treffer barnet noe som beveger seg, ved tidspunktet `tid`? */
+/** Hvor langt ut i perioden noe tidsstyrt er, fra 0 til 1. Det er i veien når dette er under `aktiv`. */
+export function fasen(t: Tidsstyrt, tid: number) {
+  return (((tid / t.periode + (t.fase ?? 0)) % 1) + 1) % 1;
+}
+
+export const erAktiv = (t: Tidsstyrt, tid: number) => fasen(t, tid) < t.aktiv;
+
+/** Sekunder til det tidsstyrte blir i veien neste gang (0 mens det er i veien). */
+export const tilAktiv = (t: Tidsstyrt, tid: number) => (erAktiv(t, tid) ? 0 : (1 - fasen(t, tid)) * t.periode);
+
+/** Overlapper barnet (med radius R + ekstra) med formen til noe tidsstyrt? */
+export function overlapper(t: Tidsstyrt, p: Punkt, ekstra = 0) {
+  if (t.tegning === "geysir") return Math.hypot(p.x - t.x, p.y - t.y) < R + t.r + ekstra;
+  const nx = Math.max(t.x, Math.min(p.x, t.x + t.b));
+  const ny = Math.max(t.y, Math.min(p.y, t.y + t.h));
+  return Math.hypot(p.x - nx, p.y - ny) < R + ekstra;
+}
+
+/** Treffer barnet noe som beveger seg, eller noe tidsstyrt som er i veien, ved tidspunktet `tid`? */
 export function trefferBevegelig(bane: Bane, p: Punkt, tid: number, ekstra = 0) {
   for (const b of bane.bevegelige) {
     const m = plass(b, tid);
     if (Math.hypot(p.x - m.x, p.y - m.y) < R + b.r + ekstra) return true;
   }
+  for (const t of bane.tidsstyrte ?? []) if (erAktiv(t, tid) && overlapper(t, p, ekstra)) return true;
   return false;
 }
